@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-19 22:07:22 · نسخة محلية';
+  var BUILD = 'build 2026-12-19 22:16:36 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2478,23 +2478,25 @@
     return out + viewFoot();
   }
 
+  // قايمة التاب = مصدر الحقيقة الوحيد: نفس الدالة اللي بترسم القايمة هي اللي بتعدّ
+  function tabItems(tabKey, iso) {
+    var keep = S.tab;
+    S.tab = tabKey;
+    var out;
+    try { out = dayItems(iso || selDay()); } finally { S.tab = keep; }
+    return out || [];
+  }
+
   function openCountFor(tabKey) {
     if (tabKey === 'defer') return deferredList().length;
-    if (tabKey === 'all') {
-      var seen = {}, tot = 0;
-      HOME_SECTIONS.forEach(function (sec) {
-        openFor(sec).forEach(function (it) {
-          var rk = cardRefKey(it);
-          if (seen[rk]) return;
-          seen[rk] = 1;
-          tot++;
-        });
-      });
-      return tot;
-    }
-    var sec = HOME_SECTIONS.filter(function (x) { return (x.kind || x.key) === tabKey || x.key === tabKey; })[0];
-    if (!sec) return 0;
-    return cardCount(openFor(sec));
+    var seen = {}, tot = 0;
+    tabItems(tabKey).forEach(function (it) {
+      var rk = cardRefKey(it);
+      if (seen[rk]) return;
+      seen[rk] = 1;
+      tot++;
+    });
+    return tot;
   }
 
   function bulkCount() {
