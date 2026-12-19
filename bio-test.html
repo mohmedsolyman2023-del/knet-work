@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>KNET — اختبار البصمة</title>
+<style>
+  :root{--green:#0f3d2e;--cream:#f7f1e2;--ink:#243a31;--hair:#e3dcc9;--red:#8e2a24}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--ink);font-family:-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;
+    padding:16px 14px 40px;line-height:1.6}
+  h1{font-size:18px;margin:6px 0 4px;color:var(--green)}
+  p.s{font-size:12.5px;color:#52625a;margin:0 0 14px}
+  .card{background:#fff;border:1px solid var(--hair);border-radius:16px;padding:14px;margin:0 0 12px}
+  button{font:inherit;font-weight:800;border:0;border-radius:12px;padding:12px 16px;background:var(--green);
+    color:#fff;width:100%;cursor:pointer;margin-bottom:8px}
+  button.ghost{background:#fff;color:var(--green);border:1px solid var(--hair)}
+  button:disabled{opacity:.5}
+  pre{margin:10px 0 0;background:#f6f4ee;border:1px solid #e3ddd0;border-radius:10px;padding:10px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;line-height:1.55;white-space:pre-wrap;
+    overflow-wrap:anywhere;direction:ltr;text-align:left}
+  .ok{color:#1d6b4a;font-weight:800}
+  .bad{color:var(--red);font-weight:800}
+  .kv{font-size:12px;margin:2px 0}
+  .kv b{color:var(--green)}
+</style>
+</head>
+<body>
+<h1>اختبار البصمة — صفحة مستقلة</h1>
+<p class="s">الصفحة دي مالهاش علاقة بكود التطبيق: بتعمل <code>navigator.credentials.create()</code> بأبسط إعدادات ممكنة وبتوري النتيجة كاملة. لو دي نجحت وزرار التطبيق فشل، المشكلة في التطبيق.</p>
+
+<div class="card" id="env"></div>
+
+<div class="card">
+  <button id="reg">١) جرّب إنشاء بصمة (create)</button>
+  <button id="auth" class="ghost" disabled>٢) جرّب التحقق (get)</button>
+  <pre id="out">النتيجة هتظهر هنا…</pre>
+</div>
+
+<script>
+(function () {
+  var out = document.getElementById('out');
+  var env = document.getElementById('env');
+  var credId = null;
+  function line(t, cls) {
+    var d = document.createElement('div');
+    d.className = 'kv' + (cls ? ' ' + cls : '');
+    d.textContent = t;
+    env.appendChild(d);
+  }
+  function show(t) { out.textContent = t; }
+  function stamp() { return new Date().toLocaleTimeString('en-GB'); }
+
+  function describe(e) {
+    if (!e) return 'no error';
+    return [e.name + ': ' + e.message, (e.stack || '').split('\n').slice(0, 3).join('\n')].join('\n');
+  }
+
+  function ua() {
+    try {
+      var a = navigator.userActivation;
+      return a ? ('isActive=' + a.isActive + ' hasBeenActive=' + a.hasBeenActive) : 'n/a';
+    } catch (e) { return 'n/a'; }
+  }
+
+  // ---- بيئة الجهاز ----
+  line('host: ' + location.hostname);
+  line('secure context: ' + (window.isSecureContext ? 'yes' : 'NO'));
+  line('credentials API: ' + (navigator.credentials && navigator.credentials.create ? 'yes' : 'NO'));
+  line('PublicKeyCredential: ' + (window.PublicKeyCredential ? 'yes' : 'NO'));
+  if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (v) {
+      line('isUVPAA: ' + v, v ? 'ok' : 'bad');
+    }).catch(function (e) { line('isUVPAA error: ' + describe(e), 'bad'); });
+  } else {
+    line('isUVPAA: غير متاح', 'bad');
+  }
+  if (window.PublicKeyCredential && PublicKeyCredential.getClientCapabilities) {
+    PublicKeyCredential.getClientCapabilities().then(function (c) {
+      line('capabilities: ' + JSON.stringify(c));
+    }).catch(function () {});
+  }
+  if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
+    navigator.userAgentData.getHighEntropyValues(['platformVersion', 'model']).then(function (v) {
+      line('device: ' + (v.platform || '') + ' ' + (v.platformVersion || '') + ' ' + (v.model || ''));
+    }).catch(function () {});
+  }
+  line('UA: ' + navigator.userAgent.slice(0, 120));
+
+  // ---- إنشاء ----
+  document.getElementById('reg').addEventListener('click', function () {
+    var actBefore = ua();
+    var ch = new Uint8Array(32);
+    crypto.getRandomValues(ch);
+    var uid = new Uint8Array(16);
+    crypto.getRandomValues(uid);
+    var rp = { name: 'KNET' };
+    if (location.hostname && location.hostname !== 'localhost' && !/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) rp.id = location.hostname;
+    var opts = {
+      challenge: ch,
+      rp: rp,
+      user: { id: uid, name: 'knet-test', displayName: 'KNET test' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'preferred' },
+      timeout: 120000,
+      attestation: 'none'
+    };
+    show('[' + stamp() + '] بطلب البصمة…\nrp.id=' + (rp.id || '(auto)') + '\nuserActivation قبل النداء: ' + actBefore);
+    var p;
+    try {
+      p = navigator.credentials.create({ publicKey: opts });
+    } catch (e) {
+      show('[' + stamp() + '] رمى فورًا (مش promise):\n' + describe(e));
+      return;
+    }
+    if (!p || !p.then) { show('[' + stamp() + '] النداء رجّع مش promise — المتصفح مش بيدعم WebAuthn.'); return; }
+    p.then(function (cred) {
+      credId = cred && cred.rawId ? cred.rawId : null;
+      document.getElementById('auth').disabled = !credId;
+      show('[' + stamp() + '] نجحت ✓\ncredential id: ' + (credId ? btoa(String.fromCharCode.apply(null, new Uint8Array(credId))).slice(0, 24) + '…' : '?') +
+        '\ntype: ' + (cred && cred.type) + '\nuserActivation بعد: ' + ua());
+    }).catch(function (e) {
+      show('[' + stamp() + '] فشلت ✗\n' + describe(e) + '\nuserActivation بعد: ' + ua());
+    });
+  });
+
+  // ---- تحقق ----
+  document.getElementById('auth').addEventListener('click', function () {
+    if (!credId) return;
+    var ch = new Uint8Array(32);
+    crypto.getRandomValues(ch);
+    var opts = {
+      challenge: ch,
+      allowCredentials: [{ id: new Uint8Array(credId), type: 'public-key' }],
+      userVerification: 'preferred',
+      timeout: 120000
+    };
+    if (location.hostname && location.hostname !== 'localhost' && !/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) opts.rpId = location.hostname;
+    show('[' + stamp() + '] بطلب التحقق…\nuserActivation قبل النداء: ' + ua());
+    navigator.credentials.get({ publicKey: opts }).then(function (a) {
+      show('[' + stamp() + '] التحقق نجح ✓\nsignCount: ' + (a && a.response && a.response.signCount));
+    }).catch(function (e) {
+      show('[' + stamp() + '] التحقق فشل ✗\n' + describe(e) + '\nuserActivation بعد: ' + ua());
+    });
+  });
+})();
+</script>
+</body>
+</html>
