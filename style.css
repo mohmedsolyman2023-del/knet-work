@@ -2552,3 +2552,10 @@ body.dark .rot-next{background:#2a2417;border-color:#5a4a22;color:#e0c07a}
 .rot-srow .rot-sarea{grid-column:1/2}
 .rot-srow .rot-sa0{grid-column:2/3}
 .rot-srow .rot-sanchor{grid-column:1/2}
+.rot-und{color:#9a8b6d;font-weight:600}
+.rot-row.unset .rot-a{color:#9a8b6d}
+.rot-editb{margin:2px 0 8px;background:#fffdf6;border:1px dashed #b9a97f;color:#1d3a2a;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:700}
+.rot-edit{display:flex;flex-direction:column;gap:7px;margin:6px 0 10px}
+.rot-er{display:flex;gap:8px;align-items:center}
+.rot-er .rot-3a{flex:0 0 84px;font-weight:700;color:#1d3a2a;font-size:13px}
+.rot-er .rot-ein{flex:1}
