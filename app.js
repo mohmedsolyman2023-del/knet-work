@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-19 22:16:36 · نسخة محلية';
+  var BUILD = 'build 2026-12-19 22:26:58 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2943,7 +2943,8 @@
       if (S.tab === 'cancel') return it.state === 'cancel';
       if (it.state === 'post' || it.state === 'noans' || it.state === 'cancel') return false;
       if (S.tab === 'all' || S.tab === 'cal') return true;
-      if (isNba(it)) return false;   // مستني البنك: مكانه تاب NBA مش قسم نوعه
+      // النوع بيتحسب على النوع الأصلي: كارت فولت مستني البنك يفضل فولت في تاب فولت،
+      // و«مستني البنك» صفة بتظهر كمان في تاب NBA
       return kindOf(it) === S.tab && !it.transfer;
     });
   }
@@ -6104,7 +6105,7 @@
         return !!it.transfer;
       }
       if (it.transfer) return false;
-      if (!sec.bank && isNba(it)) return false;   // NBA خلص شغل: بيتشال من قسم النوع
+      // كارت مستني البنك بيفضل في قسم نوعه كمان (زي تاب النوع)
       if (sec.bank) {
         // the NBA list is the queue waiting for the bank: the card stays here until it is
         // marked أبروف (which clears needsBank), even after the volt work is finished
