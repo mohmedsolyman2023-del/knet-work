@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-19 22:28:31 · نسخة محلية';
+  var BUILD = 'build 2026-12-19 22:30:16 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2489,6 +2489,8 @@
 
   function openCountFor(tabKey) {
     if (tabKey === 'defer') return deferredList().length;
+    // التحويل عدّاد مراحل بنفس نطاق ملخص اليوم (نفس اللي الشيت بيعرضه)
+    if (tabKey === 'transfer') return daySummaryParts(selDay()).transfer || 0;
     var seen = {}, tot = 0;
     tabItems(tabKey).forEach(function (it) {
       var rk = cardRefKey(it);
@@ -2529,6 +2531,10 @@
         var n = openCountFor(t.key);
         var badge = n ? '<span class="tab-n">' + n + '</span>' : '';
         var alert = (t.key === 'defer' && waitingReplyList().length) ? ' tab-alert' : '';
+        // «تحويل» مش نوع مستقل: بيفتح شيت بالكروت اللي اتحوّلت بدل تاب فاضي
+        if (t.key === 'transfer') {
+          return '<button class="tab t-transfer" type="button" data-act="nums" data-k="transfer" data-day="' + esc(selDay()) + '">' + esc(t.label) + badge + '</button>';
+        }
         return '<button class="tab t-' + t.key + alert + (S.tab === t.key ? ' on' : '') + '" data-act="tab" data-tab="' + t.key + '" type="button">' + esc(t.label) + badge + '</button>';
       }).join('') +
     '</nav>';
@@ -2945,6 +2951,7 @@
       if (S.tab === 'cal') return true;
       // الشريط والقايمة بيعرضوا اللي لسه ماخلصش بس (نفس دالة isOpenCard)
       if (!isOpenCard(it)) return false;
+      if (isNba(it)) return false;   // مستني البنك: مكانه تاب NBA
       if (S.tab === 'all') return true;
       // النوع بيتحسب على النوع الأصلي: كارت فولت مستني البنك يفضل فولت في تاب فولت
       return kindOf(it) === S.tab && !it.transfer;
@@ -6646,32 +6653,58 @@
     if (last === iso && S.autobk && S.autobk.date === iso) return;
     var json = JSON.stringify(backupPayloadNow());
     S.autobk = { date: iso, at: Date.now(), size: json.length };
+    S.autobkJson = json; S.autobkDate = iso;   // جاهزة للضغط من غير أي انتظار
     try { localStorage.setItem(AUTOBK_KEY, iso); } catch (e) {}
     idbSet('autobk', { date: iso, at: S.autobk.at, json: json }).catch(function () {});
     render();
   }
 
-  function sendAutoBackup() {
-    idbGet('autobk').then(function (rec) {
-      var json = (rec && rec.json) || '';
-      if (!json) { toast('مفيش نسخة محفوظة لسه'); return; }
-      var name = 'knet-backup-' + ((rec && rec.date) || todayISO()) + '.json';
-      var file = null;
-      try { file = new File([json], name, { type: 'application/json' }); } catch (e) { file = null; }
-      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file], title: 'نسخة KNET', text: 'نسخة احتياطية للبيانات (من غير الصور) ' + name })
-          .then(function () { markBkSent(); })
-          .catch(function () {});
-        return;
-      }
+  // تنزيل ملف النسخة (بيشتغل دايمًا — مش معتمد على share)
+  function downloadBackupJson(json, name) {
+    try {
       var url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       var a = document.createElement('a');
       a.href = url; a.download = name;
       document.body.appendChild(a); a.click();
       setTimeout(function () { URL.revokeObjectURL(url); if (a.parentNode) a.parentNode.removeChild(a); }, 1500);
-      markBkSent();
-      toast('نزلت النسخة — ابعتها من الملفات أو الإيميل');
-    }).catch(function () { toast('مش عارف أقرا النسخة المحفوظة'); });
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function sendAutoBackup() {
+    // النسخة بتتقري وقت العرض ومتخزنة في S — عشان share يتبعت جوه نفس ضغطة الزرار
+    var json = S.autobkJson || '';
+    var name = 'knet-backup-' + (S.autobkDate || todayISO()) + '.json';
+    if (!json) {
+      toast('بجهّز النسخة…');
+      idbGet('autobk').then(function (rec) {
+        S.autobkJson = (rec && rec.json) || '';
+        S.autobkDate = (rec && rec.date) || todayISO();
+        if (!S.autobkJson) { toast('مفيش نسخة محفوظة لسه — اعمل «نسخة احتياطية»'); return; }
+        render();
+        toast('النسخة جاهزة — دوس «ابعت النسخة» تاني');
+      }).catch(function () { toast('مش عارف أقرا النسخة المحفوظة'); });
+      return;
+    }
+    var file = null;
+    try { file = new File([json], name, { type: 'application/json' }); } catch (e) { file = null; }
+    var fallback = function () {
+      if (downloadBackupJson(json, name)) {
+        markBkSent();
+        toast('النسخة اتنزلت على الجهاز — ابعتها من الملفات أو الإيميل');
+      } else {
+        toast('مش عارف أنزّل النسخة — جرّب زرار «نسخة احتياطية»');
+      }
+    };
+    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        navigator.share({ files: [file], title: 'نسخة KNET', text: 'نسخة احتياطية للبيانات (من غير الصور) ' + name })
+          .then(function () { markBkSent(); })
+          .catch(function () { fallback(); });
+        return;
+      } catch (e) { /* بنكمل للتنزيل */ }
+    }
+    fallback();
   }
 
   function markBkSent() {
