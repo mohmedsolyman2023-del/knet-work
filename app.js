@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-19 22:47:10 · نسخة محلية';
+  var BUILD = 'build 2026-12-19 22:51:29 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -264,8 +264,39 @@
   var AREAS = [
     { key: 'shuwaikh', label: 'الشويخ' },
     { key: 'rai', label: 'الري' },
-    { key: 'outside', label: 'بره الري' }
+    { key: 'outside', label: 'بره الشويخ' }
   ];
+
+  // «بره الري» اتسمت «بره الشويخ» — بنقرا الاسمين القديم والجديد
+  var AREA_ALIASES = {
+    'shuwaikh': 'shuwaikh', 'الشويخ': 'shuwaikh',
+    'rai': 'rai', 'الري': 'rai',
+    'outside': 'outside', 'بره الري': 'outside', 'بره الشويخ': 'outside',
+    'bara-rai': 'outside', 'bara-shuwaikh': 'outside'
+  };
+  function normAreaKey(v) {
+    var s = String(v == null ? '' : v).trim();
+    return AREA_ALIASES[s] || s;
+  }
+  function normAreasMap(m) {
+    var out = {};
+    if (!m || typeof m !== 'object') return out;
+    Object.keys(m).forEach(function (k) {
+      var v = normAreaKey(m[k]);
+      if (v) out[k] = v;
+    });
+    return out;
+  }
+  function normRot(r) {
+    if (!r || typeof r !== 'object') return null;
+    var o = Object.assign({}, r);
+    if (typeof o.startArea === 'string' && o.startArea && !/^\d+$/.test(o.startArea)) {
+      var k = normAreaKey(o.startArea), idx = -1;
+      AREAS.forEach(function (a, n2) { if (a.key === k || a.label === o.startArea) idx = n2; });
+      if (idx >= 0) o.startArea = idx;
+    }
+    return o;
+  }
 
   function isoOf(d) {
     return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
@@ -1054,8 +1085,8 @@
 
   function applyRecord(rec) {
     var items = (rec && Array.isArray(rec.items)) ? rec.items : null;
-    S.areas = (rec && rec.areas && typeof rec.areas === 'object') ? rec.areas : {};
-    S.rot = (rec && rec.rot && typeof rec.rot === 'object') ? rec.rot : null;
+    S.areas = normAreasMap(rec && rec.areas);
+    S.rot = normRot(rec && rec.rot);
     S.shifts = (rec && rec.shifts && typeof rec.shifts === 'object') ? rec.shifts : {};
     S.sessions = (rec && Array.isArray(rec.sessions)) ? rec.sessions : [];
     S.notifs = (rec && Array.isArray(rec.notifs)) ? rec.notifs.filter(function (x) { return x && x.id; }) : [];
@@ -6849,9 +6880,9 @@
     items = items.filter(function (x) { return x && typeof x === 'object'; });
     return {
       items: items,
-      areas: areas || {},
+      areas: normAreasMap(areas),
       shifts: shifts || {},
-      rot: rotCfgFromFile || null,
+      rot: normRot(rotCfgFromFile),
       sessions: sessions,
       when: obj.exportedAtKuwait || obj.exportedAt || ''
     };
