@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-19 22:46:06 · نسخة محلية';
+  var BUILD = 'build 2026-12-19 22:47:10 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -439,10 +439,11 @@
         '<span class="area-week">أسبوع ' + esc(weekRange(iso)) + '</span>' +
       '</div>' +
       '<div class="area-btns">';
+    var sugKey = rotFor(iso || todayISO()).area;   // منطقة الدور = المقترح
     AREAS.forEach(function (a) {
       var on = draftA === a.key;
-      h += '<button class="area-b' + (on ? ' on' : '') + '" data-act="area" data-key="' + a.key + '" type="button">' +
-        esc(a.label) + (!cur && !draftA && a.key === 'shuwaikh' ? '<span class="area-sug">المقترح</span>' : '') +
+      h += '<button class="area-b' + (on ? ' on' : '') + (a.key === sugKey ? ' sug' : '') + '" data-act="area" data-key="' + a.key + '" type="button">' +
+        esc(a.label) + (a.key === sugKey && cur !== sugKey ? '<span class="area-sug">المقترح</span>' : '') +
       '</button>';
     });
     h += '</div>';
