@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-19 22:33:17 · نسخة محلية';
+  var BUILD = 'build 2026-12-19 22:46:06 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -304,6 +304,104 @@
   function weekAreaHeadText(iso) {
     var l = areaLabel(areaOf(iso || todayISO()));
     return l ? 'أسبوع ' + l : 'حدد منطقة الأسبوع';
+  }
+
+
+  /* ---------- دور الأسبوع: مين في الدور وإمتى يرجعله ---------- */
+  function rotCfg() {
+    var r = S.rot || {};
+    var n = Number(r.n) || 5;
+    n = Math.max(1, Math.min(20, n));
+    var me = Number(r.me) || 1;
+    me = Math.max(1, Math.min(n, me));
+    var startArea = (r.startArea === undefined || r.startArea === null || r.startArea === '') ? 1 : Number(r.startArea);
+    if (!isFinite(startArea) || startArea < 0 || startArea >= AREAS.length) startArea = 1;
+    var startPerson = Number(r.startPerson) || 1;
+    startPerson = Math.max(1, Math.min(n, startPerson));
+    return { n: n, me: me, start: weekStart(String(r.start || '2026-12-20')), startArea: startArea, startPerson: startPerson };
+  }
+
+  function rotWeeksBetween(a, b) {
+    var A = new Date(String(a) + 'T00:00:00Z').getTime();
+    var B = new Date(String(b) + 'T00:00:00Z').getTime();
+    return Math.round((B - A) / (7 * 86400000));
+  }
+
+  // أسبوع معيّن: منطقته + رقم الموظف اللي عليه الدور + هل الدور عليه
+  function rotFor(iso) {
+    var c = rotCfg(), wk = weekStart(iso);
+    var k = rotWeeksBetween(c.start, wk);
+    var ai = ((c.startArea + k) % AREAS.length + AREAS.length) % AREAS.length;
+    var person = ((c.startPerson - 1 + k) % c.n + c.n) % c.n + 1;
+    var skipped = !!(S.rot && S.rot.skip && S.rot.skip[wk]);
+    return { wk: wk, k: k, area: AREAS[ai].key, person: person, mine: person === c.me, skipped: skipped };
+  }
+
+  function rotNextMine(iso) {
+    var wk = weekStart(iso);
+    for (var i = 1; i <= 60; i++) {
+      var r = rotFor(shiftISO(wk, 7 * i));
+      if (r.mine && !r.skipped) return { r: r, weeks: i };
+    }
+    return null;
+  }
+
+  function rotRowHtml(iso, cur) {
+    var r = rotFor(iso);
+    var saved = S.areas[r.wk] || '';
+    var cls = 'rot-row' + (r.wk === cur ? ' now' : '') + (r.mine ? ' mine' : '') + (r.skipped ? ' skip' : '');
+    return '<div class="' + cls + '">' +
+      '<span class="rot-w">' + esc(weekRange(iso)) + '</span>' +
+      '<span class="rot-a">' + esc(areaLabel(r.area)) + (saved ? ' <b class="rot-ok">✓</b>' : '') + '</span>' +
+      '<span class="rot-p">' + (r.mine ? 'إنت' : 'موظف ' + arDigits(r.person)) + (r.skipped ? ' · متخطي' : '') + '</span>' +
+    '</div>';
+  }
+
+  function viewRotation(iso) {
+    var cur = weekStart(iso || todayISO());
+    var r = rotFor(cur);
+    var saved = S.areas[cur] || '';
+    var next = rotNextMine(cur);
+    var h = '<section class="rotbar">' +
+      '<div class="rot-top">' +
+        '<span class="rot-t">دور الأسبوع</span>' +
+        '<button class="mini-edit" data-act="rot-open" type="button">الإعدادات</button>' +
+      '</div>';
+    if (r.mine && !r.skipped) {
+      h += '<div class="rot-now">دورك الأسبوع ده — المقترح: <b>' + esc(areaLabel(r.area)) + '</b>' +
+        (saved === r.area ? ' <span class="rot-done">محفوظ ✓</span>' : '') + '</div>' +
+        '<div class="rot-b">' +
+          (saved === r.area ? '' : '<button class="rot-save" data-act="rot-save" data-week="' + esc(cur) + '" data-area="' + esc(r.area) + '" type="button">احفظ المقترح</button>') +
+          '<button class="rot-skip-b" data-act="rot-skip" data-week="' + esc(cur) + '" type="button">تخطي الأسبوع</button>' +
+        '</div>';
+    } else if (r.skipped) {
+      h += '<div class="rot-now off">اتخطى الأسبوع ده — المنطقة: ' + esc(areaLabel(r.area)) + '</div>';
+    } else {
+      h += '<div class="rot-now off">مش دورك الأسبوع ده — المنطقة: ' + esc(areaLabel(r.area)) + '</div>';
+    }
+    if (!(r.mine && !r.skipped)) {
+      h += '<div class="rot-next">' + (next
+        ? 'الدور يرجعلك بعد ' + arDigits(next.weeks) + ' ' + (next.weeks === 1 ? 'أسبوع' : (next.weeks === 2 ? 'أسبوعين' : 'أسابيع')) + ' · أسبوع ' + esc(weekRange(next.r.wk)) + ' (' + esc(areaLabel(next.r.area)) + ')'
+        : 'مفيش دور جاي في السنة الجاية') + '</div>';
+    }
+    h += '<div class="rot-list">';
+    for (var i = -4; i <= 2; i++) h += rotRowHtml(shiftISO(cur, 7 * i), cur);
+    h += '</div>';
+    if (S.rotOpen) {
+      var c = rotCfg();
+      h += '<div class="rot-cfg">' +
+        '<div class="rot-cfg-r"><span>عدد الموظفين</span><input class="in rot-in" id="rot-n" type="number" min="1" max="20" value="' + c.n + '"></div>' +
+        '<div class="rot-cfg-r"><span>ترتيبي في الدور</span><input class="in rot-in" id="rot-me" type="number" min="1" max="20" value="' + c.me + '"></div>' +
+        '<div class="rot-cfg-r"><span>بداية الدور</span><input class="in rot-in" id="rot-start" type="date" value="' + esc(c.start) + '"></div>' +
+        '<div class="rot-cfg-r"><span>منطقة بداية الدور</span><select class="in rot-in" id="rot-startarea">' +
+          AREAS.map(function (a, i2) { return '<option value="' + i2 + '"' + (i2 === c.startArea ? ' selected' : '') + '>' + esc(a.label) + '</option>'; }).join('') +
+        '</select></div>' +
+        '<div class="rot-cfg-b"><button class="rot-save" data-act="rot-cfg-save" type="button">حفظ الإعدادات</button>' +
+        '<button class="rot-skip-b" data-act="rot-open" type="button">إلغاء</button></div>' +
+        '<div class="rot-hint">الترتيب بيلف: ' + AREAS.map(function (a) { return esc(a.label); }).join(' → ') + ' → ويعيد. والدور بيرجعلك كل ' + arDigits(c.n) + ' أسابيع.</div>' +
+      '</div>';
+    }
+    return h + '</section>';
   }
 
   function viewAreaBar(iso) {
@@ -746,6 +844,7 @@
       items: S.items || [],
       areas: S.areas || {},
       shifts: S.shifts || {},
+      rot: S.rot || null,
       sessions: S.sessions || [],
       notifs: S.notifs || [],
       savedAt: Date.now(),
@@ -955,6 +1054,7 @@
   function applyRecord(rec) {
     var items = (rec && Array.isArray(rec.items)) ? rec.items : null;
     S.areas = (rec && rec.areas && typeof rec.areas === 'object') ? rec.areas : {};
+    S.rot = (rec && rec.rot && typeof rec.rot === 'object') ? rec.rot : null;
     S.shifts = (rec && rec.shifts && typeof rec.shifts === 'object') ? rec.shifts : {};
     S.sessions = (rec && Array.isArray(rec.sessions)) ? rec.sessions : [];
     S.notifs = (rec && Array.isArray(rec.notifs)) ? rec.notifs.filter(function (x) { return x && x.id; }) : [];
@@ -2426,6 +2526,7 @@
 
     if (S.lockEdit) out += lockSetupHtml();
     out += shiftBanner();
+    out += viewRotation(S.viewDate || todayISO());
     out += viewAreaBar(S.viewDate || todayISO());
     out += noticeCenterHtml();
     out += autoBackupBanner();
@@ -6601,7 +6702,7 @@
       build: BUILD,
       total: items.length,
       counts: { byKind: countBy(items, 'kind'), byState: countBy(items, 'state') },
-      settings: { areas: S.areas || {}, shifts: S.shifts || {} },
+      settings: { areas: S.areas || {}, shifts: S.shifts || {}, rot: S.rot || null },
       sessions: S.sessions || [],
       items: items
     };
@@ -6637,7 +6738,7 @@
       build: BUILD,
       total: items.length,
       counts: { byKind: countBy(items, 'kind'), byState: countBy(items, 'state') },
-      settings: { areas: S.areas || {}, shifts: S.shifts || {} },
+      settings: { areas: S.areas || {}, shifts: S.shifts || {}, rot: S.rot || null },
       sessions: S.sessions || [],
       items: items
     };
@@ -6732,13 +6833,14 @@
 
   function parseBackup(obj) {
     if (!obj) return null;
-    var items = null, areas = {}, shifts = {}, sessions = [];
+    var items = null, areas = {}, shifts = {}, sessions = [], rotCfgFromFile = null;
     if (Array.isArray(obj)) {
       items = obj;
     } else if (Array.isArray(obj.items)) {
       items = obj.items;
       var st = obj.settings || {};
       areas = (obj.areas && typeof obj.areas === 'object') ? obj.areas : (st.areas || {});
+      rotCfgFromFile = st.rot || null;
       shifts = (obj.shifts && typeof obj.shifts === 'object') ? obj.shifts : (st.shifts || {});
       sessions = Array.isArray(obj.sessions) ? obj.sessions : [];
     }
@@ -6748,6 +6850,7 @@
       items: items,
       areas: areas || {},
       shifts: shifts || {},
+      rot: rotCfgFromFile || null,
       sessions: sessions,
       when: obj.exportedAtKuwait || obj.exportedAt || ''
     };
@@ -6762,6 +6865,7 @@
       S.items = r.items.map(replacementSafe);
       S.areas = r.areas || {};
       S.shifts = r.shifts || {};
+      if (r.rot) S.rot = r.rot;
       S.sessions = (r.sessions || []).slice();
       msg = 'رجعت النسخة — ' + coCount(S.items.length);
     } else {
@@ -9711,6 +9815,37 @@
       if (S.areaDraft.area === undefined) S.areaDraft.area = curA;
       S.areaDraft.area = (S.areaDraft.area === akey) ? '' : akey;
       render(); return;
+    }
+    if (act === 'rot-open') { S.rotOpen = !S.rotOpen; render(); return; }
+    if (act === 'rot-save') {
+      var rw = t.getAttribute('data-week') || weekStart(todayISO());
+      var ra = t.getAttribute('data-area') || '';
+      if (!ra) return;
+      S.areas[rw] = ra;
+      S.rotOpen = false;
+      render();
+      storeSave().then(function () { toast('اتحفظت منطقة الأسبوع: ' + areaLabel(ra)); }).catch(function () {});
+      return;
+    }
+    if (act === 'rot-skip') {
+      var sw = t.getAttribute('data-week') || weekStart(todayISO());
+      S.rot = S.rot || {};
+      S.rot.skip = S.rot.skip || {};
+      if (S.rot.skip[sw]) delete S.rot.skip[sw]; else S.rot.skip[sw] = true;
+      render();
+      storeSave().catch(function () {});
+      return;
+    }
+    if (act === 'rot-cfg-save') {
+      var rn = Math.max(1, Math.min(20, Number((document.getElementById('rot-n') || {}).value) || 5));
+      var rm = Math.max(1, Math.min(rn, Number((document.getElementById('rot-me') || {}).value) || 1));
+      var rs = String((document.getElementById('rot-start') || {}).value || '2026-12-13');
+      var rsa = Number((document.getElementById('rot-startarea') || {}).value) || 0;
+      S.rot = Object.assign({}, S.rot || {}, { n: rn, me: rm, start: rs, startArea: rsa, startPerson: rm });
+      S.rotOpen = false;
+      render();
+      storeSave().then(function () { toast('إعدادات الدور اتحفظت'); }).catch(function () {});
+      return;
     }
     if (act === 'area-edit') {
       var wkE = weekStart(S.viewDate || todayISO());
