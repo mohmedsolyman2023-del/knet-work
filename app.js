@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-19 22:26:58 · نسخة محلية';
+  var BUILD = 'build 2026-12-19 22:28:31 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2942,9 +2942,11 @@
       if (S.tab === 'bank') return isNba(it);
       if (S.tab === 'cancel') return it.state === 'cancel';
       if (it.state === 'post' || it.state === 'noans' || it.state === 'cancel') return false;
-      if (S.tab === 'all' || S.tab === 'cal') return true;
-      // النوع بيتحسب على النوع الأصلي: كارت فولت مستني البنك يفضل فولت في تاب فولت،
-      // و«مستني البنك» صفة بتظهر كمان في تاب NBA
+      if (S.tab === 'cal') return true;
+      // الشريط والقايمة بيعرضوا اللي لسه ماخلصش بس (نفس دالة isOpenCard)
+      if (!isOpenCard(it)) return false;
+      if (S.tab === 'all') return true;
+      // النوع بيتحسب على النوع الأصلي: كارت فولت مستني البنك يفضل فولت في تاب فولت
       return kindOf(it) === S.tab && !it.transfer;
     });
   }
@@ -7129,6 +7131,18 @@
   }
 
   // «خلص مؤقت»: الكارت في مرحلة نيّد بنك أبروف ومستني موافقة البنك
+  // خلص خلاص؟ (الشريط السفلي بيعدّ اللي لسه ماخلصش بس)
+  // • «مستني موافقة البنك» مش خلص — بيتعدّ مفتوح وبيظهر في NBA
+  // • «تم التحويل» و«كنسل» بيتقفلوا (التحويل ليه تاب مراحل لوحده)
+  function isDoneCard(it) {
+    if (!it) return false;
+    if (it.transfer) return true;
+    if ((it.state || '') === 'cancel') return true;
+    if (isNba(it)) return false;
+    return (it.state || '') === 'done';
+  }
+  function isOpenCard(it) { return !!it && !isDoneCard(it); }
+
   function isTempDone(it) {
     return !!(it && stageOf(it) === 'nba' && (it.state || '') !== 'cancel');
   }
