@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-19 22:30:16 · نسخة محلية';
+  var BUILD = 'build 2026-12-19 22:33:17 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -6114,7 +6114,7 @@
         return !!it.transfer;
       }
       if (it.transfer) return false;
-      // كارت مستني البنك بيفضل في قسم نوعه كمان (زي تاب النوع)
+      if (!sec.bank && isNba(it)) return false;   // مستني البنك: مكانه قسم NBA (ونفس قاعدة تاب النوع)
       if (sec.bank) {
         // the NBA list is the queue waiting for the bank: the card stays here until it is
         // marked أبروف (which clears needsBank), even after the volt work is finished
