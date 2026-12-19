@@ -2547,3 +2547,4 @@ body.dark .rot-next{background:#2a2417;border-color:#5a4a22;color:#e0c07a}
 .rot-sme{grid-column:1/2;display:flex;align-items:center;gap:6px;font-size:12px;color:#3a3a2e}
 .rot-del{grid-column:2/3;background:#fff;border:1px solid #e0b4ae;color:#b0392f;border-radius:8px;font-size:12px;padding:6px}
 .rot-addp{width:100%;margin-top:8px;background:#fffdf6;border:1px dashed #b9a97f;color:#1d3a2a;border-radius:10px;padding:9px;font-size:13px;font-weight:700}
+.rot-next.cur{background:#f4efe2;border:1px dashed #d8c9a4;color:#6d5f45;font-weight:600}
