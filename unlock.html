@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>فتح KNET</title>
+<style>
+  body{margin:0;background:#0e2e24;color:#f2e8d2;font-family:-apple-system,"SF Arabic","Segoe UI","Noto Sans Arabic",Tahoma,sans-serif;
+       display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px}
+  .card{background:#fffdf6;color:#14201b;border-radius:22px;padding:22px 18px;max-width:360px;width:100%;text-align:center;box-shadow:0 14px 30px rgba(0,0,0,.3)}
+  .t{font-weight:900;font-size:19px;margin-bottom:8px}
+  .s{font-size:13.5px;color:#52625a;line-height:1.6}
+  .b{display:inline-block;margin-top:16px;background:#0f3d2e;color:#fff;text-decoration:none;font-weight:900;
+     padding:12px 22px;border-radius:14px;font-size:15px}
+  .ic{font-size:34px;margin-bottom:6px}
+</style>
+</head>
+<body>
+<div class="card" id="box">
+  <div class="ic">🔓</div>
+  <div class="t">بفتح التطبيق…</div>
+  <div class="s">بشيل قفل الشاشة من على الجهاز ده. بياناتك مش بتتمسح.</div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('box');
+  function show(title, msg, ok) {
+    box.innerHTML = '<div class="ic">' + (ok ? '🔓' : '⚠️') + '</div>' +
+      '<div class="t">' + title + '</div>' +
+      '<div class="s">' + msg + '</div>' +
+      '<a class="b" href="./">افتح التطبيق</a>';
+    if (ok) setTimeout(function () { location.replace('./'); }, 1500);
+  }
+  function stripLegacy() {
+    try {
+      var ls = localStorage.getItem('installs.local.v1');
+      if (!ls) return;
+      var o = JSON.parse(ls);
+      if (o && o.lock) { o.lock = { on: false, hash: '', hash2: '', salt: '', timeout: 5 }; localStorage.setItem('installs.local.v1', JSON.stringify(o)); }
+    } catch (e) {}
+  }
+  function openDb() {
+    return new Promise(function (res, rej) {
+      var r;
+      try { r = indexedDB.open('knet-local', 1); } catch (e) { rej(e); return; }
+      r.onupgradeneeded = function () { try { if (!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv'); } catch (e) {} };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error || new Error('idb')); };
+    });
+  }
+  function clearLock() {
+    return openDb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction('kv', 'readwrite');
+        var st = tx.objectStore('kv');
+        var g = st.get('installs');
+        g.onsuccess = function () {
+          var v = g.result;
+          if (!v || typeof v !== 'object') { res('no-record'); return; }
+          v.lock = { on: false, hash: '', hash2: '', salt: '', timeout: 5 };
+          st.put(v, 'installs');
+          tx.oncomplete = function () { res('cleared'); };
+        };
+        g.onerror = function () { rej(g.error); };
+      });
+    });
+  }
+  stripLegacy();
+  clearLock().then(function (r) {
+    show('القفل اتشال', 'التطبيق هيفتح على طول. بياناتك زي ما هي، والقفل اتطفي من الإعدادات — تقدر تشغله تاني في أي وقت.', true);
+  }).catch(function () {
+    show('مقدرتش أوصل لبيانات التطبيق', 'افتح الرابط ده من نفس المتصفح اللي بتفتح منه التطبيق (مش من متصفح جوه تطبيق تاني).', false);
+  });
+})();
+</script>
+</body>
+</html>
