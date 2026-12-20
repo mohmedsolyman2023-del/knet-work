@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-20 23:39:38 · نسخة محلية';
+  var BUILD = 'build 2026-12-20 23:48:27 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -1282,6 +1282,15 @@
     var mu = (rec && rec.mergeUndo && Array.isArray(rec.mergeUndo.items) && rec.mergeUndo.items.length) ? rec.mergeUndo : null;
     S.mergeUndo = (mu && (!mu.at || (Date.now() - Number(mu.at)) < 86400000)) ? mu : null;
     S.items = (items || []).filter(function (x) { return x && typeof x === 'object'; }).map(replacementSafe);
+    // كروت الفولت القديمة اللي اسم الشركة فيها فاضي: نكتبه من نفس بياناتها أو من كارت قديم — من غير تخمين
+    var namedNow = 0;
+    (S.items || []).forEach(function (it) {
+      if (rawKindOf(it) !== 'volt') return;
+      if (String(it.merchant || '').trim()) return;
+      var nm0 = nameLookup(it);
+      if (nm0) { it.merchant = nm0; namedNow++; }
+    });
+    if (namedNow) storeSave().catch(function () {});
     // ملاحظات جاهزة اتغيّر اسمها: نرحّل النص المحفوظ للاسم الجديد
     var renamed = 0;
     (S.items || []).forEach(function (it) {
@@ -2074,6 +2083,11 @@
     it.terminals = termList(x);
     it.terminal = it.terminals[0] || it.terminal || '';
     if (!it.at && x.time) it.at = String(x.time);
+    // اسم الشركة بيتكتب لوحده لو الكارت دخل من غير اسم
+    if (!it.merchant) {
+      var autoNm = nameLookup(it);
+      if (autoNm) it.merchant = autoNm;
+    }
     return replacementSafe(it);
   }
 
@@ -3232,6 +3246,42 @@
     var ar = arNameOf(it);
     if (ar && en && ar !== en) return ar + ' | ' + en;
     return ar || en || (fallback || 'بدون اسم');
+  }
+
+  // اسم الشركة بيتكتب لوحده: من كارت قديم بنفس رقم التاجر، أو نفس رقم الجهاز، أو نفس رقم الفولت.
+  // مفيش تأليف — لو مفيش مصدر في بياناته، الاسم يفضل زي ما هو (فاضي).
+  function nameLookup(seed) {
+    if (!seed) return '';
+    var mid = normTerm(seed.merchantNo);
+    var fno = normTerm(seed.faultNo || seed.ref).toUpperCase();
+    var ts = termList(seed).map(normTerm).filter(Boolean);
+    if (!mid && !fno && !ts.length) return '';
+    var best = '', bestAt = -1;
+    (S.items || []).forEach(function (x) {
+      if (!x || (seed.id && x.id === seed.id)) return;
+      var nm = String(x.merchant || '').trim();
+      if (!nm) return;
+      var hit = (mid && normTerm(x.merchantNo) === mid) ||
+                (fno && normTerm(x.faultNo || x.ref).toUpperCase() === fno) ||
+                (ts.length && termList(x).map(normTerm).some(function (t) { return ts.indexOf(t) !== -1; }));
+      if (!hit) return;
+      var at = Number(x.arrivedAt) || Number(x.createdAt) || 0;
+      if (at >= bestAt) { bestAt = at; best = nm; }
+    });
+    return best;
+  }
+
+  // رأس الكارت: اسم الشركة مكتوب جوّه الكارت نفسه، فوق كل حاجة
+  function cardCoHtml(it) {
+    var en = String((it && it.merchant) || '').trim();
+    var ar = arNameOf(it);
+    var nm = (ar && en && ar !== en) ? (ar + ' | ' + en) : (ar || en);
+    var ltr = !!(nm && /^[\x20-\x7E]+$/.test(nm));
+    return '<div class="card-co">' +
+      '<span class="card-co-k">اسم الشركة</span>' +
+      '<div class="card-co-n' + (nm ? '' : ' card-co-empty') + '"' + (ltr ? ' dir="ltr"' : ' dir="auto"') + '>' +
+        esc(nm || 'غير محدد') + '</div>' +
+      '</div>';
   }
 
   function companyLabel(name) {
@@ -8103,6 +8153,7 @@
     var dirty = !!draftPatch(it);
     var notes = v.notes || '';
     var h = '<div class="panel">' +
+      cardCoHtml(it) +
       proofCardHtml(it) +
       companyHistoryHtml(it) +
       '<div class="panel-tools">' +
@@ -9419,6 +9470,15 @@
       var gv = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
       var qname = gv('qk-name'), qnameAr = gv('qk-namear'), qref = gv('qk-ref'), qph = gv('qk-phone'), qdate = gv('qk-date') || todayISO();
       var qkind = (S.quickDraft && S.quickDraft.kind) || 'volt';
+      if (!qname) {
+        // الاسم بيتكتب لوحده من كارت قديم بنفس رقم التاجر/الجهاز/الفولت
+        var qAuto = nameLookup({
+          merchantNo: (S.quickDraft && S.quickDraft.merchantNo) || '',
+          faultNo: qref,
+          terminals: gv('qk-term') || ((S.quickDraft && S.quickDraft.terminals) || '')
+        });
+        if (qAuto) { qname = qAuto; var qnEl = document.getElementById('qk-name'); if (qnEl) qnEl.value = qAuto; }
+      }
       if (!qname) {
         S.quickDraft = Object.assign({}, S.quickDraft, { kind: qkind, name: '', nameAr: qnameAr, ref: qref, phones: qph, date: qdate });
         if (S.quickDraft.photo) { photoQuickError('name','اسم الشركة ناقص. اكتبه قبل الحفظ.'); return; }
