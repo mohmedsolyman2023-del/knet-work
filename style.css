@@ -2565,3 +2565,7 @@ body.dark .rot-next{background:#2a2417;border-color:#5a4a22;color:#e0c07a}
 .rotmini-dot{width:9px;height:9px;border-radius:50%;background:#7d5fb2;flex:0 0 9px}
 .rotmini-t{flex:1;text-align:right;font-weight:700}
 .rotmini-c{font-size:11px;color:#8a7a5c;white-space:nowrap}
+.card-co{margin:2px 0 10px;padding:9px 11px;border-radius:12px;background:#FFF8E9;border:1px solid #E9DCC0}
+.card-co-k{display:block;font-size:11px;font-weight:700;color:#8A7A5C;margin-bottom:2px}
+.card-co-n{font-size:15px;font-weight:900;line-height:1.4;color:#1B2A24;overflow-wrap:anywhere}
+.card-co-n.card-co-empty{font-weight:700;color:#9A8B6D}
