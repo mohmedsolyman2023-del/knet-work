@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-20 20:23:30 · نسخة محلية';
+  var BUILD = 'build 2026-12-20 23:39:38 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -511,10 +511,24 @@
     var off = staff.filter(function (p) { return p.st === 'leave' && !(p.back && weekStart(wkLead) >= p.back); });
     var back = staff.filter(function (p) { return p.st === 'leave' && p.back && weekStart(wkLead) >= p.back; });
     var editing = S.rotWeekEdit === wkLead;
+    var collapsed = (S.rotMini !== false) && !editing && !S.rotOpen;
+
+    if (collapsed) {
+      var offNow = off.some(function (p) { return rotStaffName(p) === meName; });
+      var line = (meName || 'أنا') + ' · ' + (offNow ? 'أجازة' : (mineArea ? areaLabel(mineArea) : 'غير محدد')) + ' · ' + weekRange(wkLead);
+      return '<section class="rotbar rot-mini">' +
+        '<button class="rotmini" data-act="rot-toggle" type="button">' +
+          '<span class="rotmini-dot"></span>' +
+          '<span class="rotmini-t">' + esc(line) + '</span>' +
+          '<span class="rotmini-c">' + (leadNext ? 'من بكرة' : 'التفاصيل') + ' \u2039</span>' +
+        '</button>' +
+      '</section>';
+    }
 
     var h = '<section class="rotbar">' +
       '<div class="rot-top">' +
         '<span class="rot-t">' + (leadNext ? 'دور الأسبوع الجاي' : 'دور الأسبوع') + '</span>' +
+        '<button class="mini-edit" data-act="rot-toggle" type="button">تصغير</button>' +
         '<button class="mini-edit" data-act="rot-open" type="button">الإعدادات</button>' +
       '</div>' +
       '<div class="rot-d">' + (leadNext ? 'من بكرة الأحد · ' : '') + esc(weekRange(wkLead)) + '</div>';
@@ -10015,6 +10029,7 @@
       render(); return;
     }
     if (act === 'rot-open') { S.rotOpen = !S.rotOpen; render(); return; }
+    if (act === 'rot-toggle') { S.rotMini = (S.rotMini === false) ? true : false; render(); return; }
     if (act === 'rot-save') {
       var rw = t.getAttribute('data-week') || weekStart(todayISO());
       var ra = t.getAttribute('data-area') || '';
