@@ -1,5 +1,5 @@
 /* KNET local build — offline app shell */
-var CACHE = 'knet-local-v283';
+var CACHE = 'knet-local-v284';
 var SHELL = ['/', '/index.html', '/app.js', '/style.css', '/ocr-reader.js'];
 var ASSETS = [
   './',
