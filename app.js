@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-19 23:12:22 · نسخة محلية';
+  var BUILD = 'build 2026-12-20 20:23:30 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -8137,6 +8137,10 @@
         : '<button class="mini-edit tr-undo" data-act="tr-undo-ask" data-id="' + esc(it.id) + '" type="button">تراجع عن التحويل</button>') : '') +
       (v.transfer ? '<label class="fld tr-to"><span>محوّلة إلى</span>' +
         '<input class="in" data-draft-transferto="' + esc(it.id) + '" value="' + esc(v.transferTo || '') + '" placeholder="اسم المنطقة أو المهندس (اختياري)" dir="auto"></label>' : '');
+    if (dirty) {
+      h += '<div class="savebar inline"><button class="btn-primary sm" data-act="save-draft" data-id="' + esc(it.id) + '" type="button">حفظ التغييرات</button>' +
+        '<span class="save-hint">فيه تغييرات مش متحفظة</span></div>';
+    }
     var nbaNow = isNba(it) && kindOf(it) !== 'new';
     // «تم الإنجاز» is the only progress state now: «قيد العمل» and «في الانتظار» are gone.
     // Old items that still carry those states keep showing their label as they are.
