@@ -2648,3 +2648,30 @@ body.dark .rot-next{background:#2a2417;border-color:#5a4a22;color:#e0c07a}
 .carry-nba{margin-top:9px;padding-top:8px;border-top:1px dashed #e6d3a6;font-size:12px;color:#7d6b45;line-height:1.6}
 .carry-thin{padding:10px 13px}
 .carry-thin .carry-nba{margin-top:0;padding-top:0;border-top:0}
+
+/* ---------- ملخص اليوم: الإجمالي الكبير + متبقي بالأنواع ---------- */
+.dgtot{display:flex;flex-direction:column;align-items:stretch;gap:2px;width:100%;margin-top:10px;padding:14px 16px;border-radius:18px;
+  background:linear-gradient(160deg,#1C4A34,#0E2E24);border:1px solid rgba(199,154,62,.45);box-shadow:0 10px 24px rgba(14,46,36,.18);
+  color:#FBF3DF;cursor:pointer;text-align:right;font-family:inherit}
+.dgtot:active{transform:scale(.99)}
+.dgtot-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-direction:row-reverse}
+.dgtot-l{font-size:15px;font-weight:900;color:rgba(251,243,223,.85)}
+.dgtot-n{font-size:40px;font-weight:900;line-height:1.05;color:#FBF3DF;font-variant-numeric:tabular-nums}
+.dgtot-s{font-size:12.5px;font-weight:800;color:rgba(251,243,223,.92);line-height:1.7;margin-top:4px}
+.dgtot-x{font-size:10.5px;font-weight:700;color:rgba(251,243,223,.62);margin-top:3px}
+.dleft{margin-top:10px;border:1px solid #E9DCC0;background:#FFFDF6;border-radius:16px;padding:10px 12px}
+.dleft-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dleft-t{font-size:13.5px;font-weight:900;color:#6B4F16}
+.dleft-n{font-size:16px;font-weight:900;color:#8A6416;font-variant-numeric:tabular-nums}
+.dleft-i{display:flex;align-items:center;gap:8px;width:100%;margin-top:7px;padding:9px 11px;border-radius:12px;
+  border:1px solid #EFE3C6;background:#FFFDF6;color:#1B2A24;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;text-align:right}
+.dleft-i:active{transform:scale(.99)}
+.dleft-i b{font-size:17px;font-weight:900;color:#8A6416;font-variant-numeric:tabular-nums}
+.dleft-l{flex:1 1 auto;text-align:right}
+.dleft-a{font-size:15px;color:#B9A87F}
+.dleft-empty{margin-top:7px;font-size:12.5px;font-weight:700;color:#8A7A5C}
+body.dark .dleft{background:#141b18;border-color:#2a3a33}
+body.dark .dleft-t,body.dark .dleft-n{color:#d8c48d}
+body.dark .dleft-i{background:#131a17;border-color:#2a3a33;color:#e8e3d4}
+body.dark .dleft-i b{color:#d8c48d}
+body.dark .dleft-empty{color:#9aa89f}
