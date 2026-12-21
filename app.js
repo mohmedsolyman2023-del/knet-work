@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 18:01:26 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 18:06:01 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -334,7 +334,13 @@
     return s0.getUTCDate() + ' ' + mon(s0) + ' – ' + e0.getUTCDate() + ' ' + mon(e0) + ' ' + yr;
   }
 
-  function areaOf(iso) { return S.areas[weekStart(iso)] || ''; }
+  // المنطقة مربوطة بالتاريخ: يوم بعينه لو اتحدد، وإلا منطقة الأسبوع
+  function areaOf(iso) {
+    var d = String(iso || '').slice(0, 10);
+    var day = S.areaDays && S.areaDays[d];
+    if (day) return day;
+    return S.areas[weekStart(d || todayISO())] || '';
+  }
 
   function areaLabel(k) {
     var a = AREAS.filter(function (x) { return x.key === k; })[0];
@@ -518,7 +524,8 @@
     if (collapsed) {
       var offNow = off.some(function (p) { return rotStaffName(p) === meName; });
       // اختيار «شامل» في منطقة الأسبوع بيظهر في السطر مكان اسم المنطقة
-      var shownArea = (saved === 'all') ? 'all' : (mineArea || saved || '');
+      var dayArea = areaOf(iso || todayISO());
+      var shownArea = dayArea || ((saved === 'all') ? 'all' : (mineArea || saved || ''));
       var line = (meName || 'أنا') + ' · ' + (offNow ? 'أجازة' : (shownArea ? areaLabel(shownArea) : 'غير محدد')) + ' · ' + weekRange(wkLead);
       return '<section class="rotbar rot-mini">' +
         '<button class="rotmini" data-act="rot-toggle" type="button">' +
@@ -1063,6 +1070,7 @@
       mergeUndo: S.mergeUndo || null,
       settings: S.settings || {},
       lock: S.lock || null,
+      areaDays: S.areaDays || {},
       nbaLog: S.nbaLog || {},
       nbaRolledOn: S.nbaRolledOn || '',
       undo: (S.undoStack || []).slice(-10),
@@ -1275,6 +1283,7 @@
     S.settings = (rec && rec.settings && typeof rec.settings === 'object') ? rec.settings : {};
     S.lock = (rec && rec.lock && typeof rec.lock === 'object') ? rec.lock : null;
     S.nbaLog = (rec && rec.nbaLog && typeof rec.nbaLog === 'object') ? rec.nbaLog : {};
+    S.areaDays = (rec && rec.areaDays && typeof rec.areaDays === 'object') ? rec.areaDays : {};
     S.nbaRolledOn = (rec && String(rec.nbaRolledOn || '')) || '';
     if (S.lock && S.lock.on) {
       S.locked = true;
@@ -2913,7 +2922,7 @@
     var partOf = function (k) {
       return (dsp.parts || []).filter(function (x) { return x.key === k; })[0] || null;
     };
-    var tot = function (p) { return p ? ((p.doneN || 0) + (p.leftN || 0)) : 0; };
+    var tot = function (p) { return p ? (p.allN || 0) : 0; };
     if (tabKey === 'transfer') return (partOf('transfer') || {}).n || 0;
     if (tabKey === 'cancel') return (partOf('cancel') || {}).n || 0;
     if (tabKey === 'all') {
@@ -7425,40 +7434,30 @@
     return r ? 'r:' + r : ('#' + it.id);
   }
 
-  // كروت البلوك الواحد في اليوم: اللي تم إنجازه واللي لسه متبقي
+  // كروت البلوك الواحد في اليوم — كل الكروت اللي من النوع ده ومسجلة في اليوم،
+  // مقسومة: تم إنجاز / متبقي / اتكنسل / اتحول (نفس مصدر التابات وملخص اليوم)
   function daySumLists(k, day) {
     var d0 = String(day || '');
-    var done = [], left = [];
+    var done = [], left = [], canc = [], trans = [], all = [];
     (S.items || []).forEach(function (it) {
       if (!it) return;
       var st = it.state || '';
-      if (k === 'transfer') {
-        if (it.transfer && transferDayOf(it) === d0) done.push(it);
-        return;
-      }
-      if (k === 'cancel') {
-        if (cancelDayOf(it) === d0) done.push(it);
-        return;
-      }
+      if (k === 'cancel') { if (cancelDayOf(it) === d0) canc.push(it); return; }
+      if (k === 'transfer') { if (transferDayOf(it) === d0) trans.push(it); return; }
       if (k === 'defer') {
         if ((it.deferFrom && String(it.deferFrom) === d0) || (it.deferTo && it.deferredAt && isoDateKwt(Number(it.deferredAt)) === d0)) done.push(it);
         return;
       }
-      if (k === 'total') {
-        if (it.transfer) { if (transferDayOf(it) === d0) done.push(it); return; }
-        if (st === 'cancel') { if (cancelDayOf(it) === d0) done.push(it); return; }
-        if (doneOnDay(it, d0) && !isTempDone(it)) { done.push(it); return; }
-        if (String(it.date || '') === d0 && st !== 'done' && !Number(it.convertedAt)) left.push(it);
-        return;
-      }
-      if (it.transfer || st === 'cancel') return;
-      if (kindOf(it) !== k) return;
-      if (doneOnDay(it, d0) && !isTempDone(it)) { done.push(it); return; }
-      // لسه متبقي: مسجل في اليوم ده ولسه ماخلصش (NBA داخل معاهم)
-      // نفس قاعدة التاب: كارت NBA مكانه تاب NBA، مش تاب نوعه
-      if (String(it.date || '') === d0 && st !== 'done' && !Number(it.convertedAt) && !isNba(it)) left.push(it);
+      var isKind = (k === 'total') ? true : (kindOf(it) === k);
+      if (!isKind) return;
+      if (String(it.date || '') !== d0) return;
+      all.push(it);
+      if (it.transfer) { trans.push(it); return; }
+      if (st === 'cancel') { canc.push(it); return; }
+      if (st === 'done' || Number(it.convertedAt)) { done.push(it); return; }
+      left.push(it);
     });
-    return { done: done, left: left };
+    return { done: done, left: left, cancel: canc, transfer: trans, all: all };
   }
 
   function daySummaryParts(iso) {
@@ -7507,6 +7506,9 @@
       var sl = daySumLists(p2.key, d0);
       p2.doneN = sl.done.length;
       p2.leftN = sl.left.length;
+      p2.cancelN = sl.cancel.length;
+      p2.transferN = sl.transfer.length;
+      p2.allN = sl.all.length;
       // الأجهزة = مجموع الأرقام الفعلية على كل كروت التركيب في اليوم (خلص أو لسه)
       if (p2.key === 'new') {
         var devSet = {};
@@ -7568,13 +7570,16 @@
     var parts = dsp.parts;
     var total = dsp.total;
     // الرقم في البلوك = اللي لسه متبقي (نفس اللي تاب النوع بيعرضه)، والتفاصيل في السطر
-    var shownN = function (p) { return p.status ? (p.n || 0) : ((p.doneN || 0) + (p.leftN || 0)); };
-    var grandN = parts.reduce(function (a, p3) { return a + shownN(p3); }, 0);
+    var shownN = function (p) { return p.status ? (p.n || 0) : (p.allN || 0); };
+    // الإجمالي = مجموع الأنواع الأربعة (الكنسل والتحويل محسوبين جوه نوعهم)
+    var grandN = parts.reduce(function (a, p3) { return a + (p3.status ? 0 : (p3.allN || 0)); }, 0);
     var grandAll = grandN;
     // السطر بيتولد من نفس أرقام البلوكات (مصدر واحد) — مفيش رقم بيتحسب مرتين
     var doneAll = parts.reduce(function (a, p4) { return a + (p4.status ? (p4.n || 0) : (p4.doneN || 0)); }, 0);
     var leftAll = parts.reduce(function (a, p4) { return a + (p4.status ? 0 : (p4.leftN || 0)); }, 0);
-    var words = parts.filter(function (p) { return shownN(p); }).map(function (p) {
+    var cancAll = parts.reduce(function (a, p4) { return a + (p4.status ? 0 : (p4.cancelN || 0)); }, 0);
+    var transAll = parts.reduce(function (a, p4) { return a + (p4.status ? 0 : (p4.transferN || 0)); }, 0);
+    var words = parts.filter(function (p) { return !p.status && shownN(p); }).map(function (p) {
       if (p.key === 'new' && p.devs) return arDigits(shownN(p)) + ' ' + p.label + ' (' + arDigits(p.devs) + ' \u0623\u062c\u0647\u0632\u0629)';
       return arDigits(shownN(p)) + ' ' + p.label;
     }).join(' \u00b7 ');
@@ -7594,18 +7599,24 @@
             var zeroLbl = p.key === 'cancel' ? 'مفيش كنسل' : (p.key === 'defer' ? 'مفيش ترحيل' : 'مفيش تحويل');
             line = p.n ? (stLbl + ' ' + arDigits(p.n)) : zeroLbl;
           } else {
-            var devsN = (p.key === 'new' && pDev) ? (' (' + arDigits(pDev) + ' \u0623\u062c\u0647\u0632\u0629)') : '';
-            line = 'تم إنجاز ' + arDigits(p.doneN || 0) + ' · متبقي ' + arDigits(p.leftN || 0) + devsN;
+            var bits2 = [];
+            bits2.push('تم إنجاز ' + arDigits(p.doneN || 0));
+            bits2.push('متبقي ' + arDigits(p.leftN || 0));
+            if (p.cancelN) bits2.push('اتكنسل ' + arDigits(p.cancelN));
+            if (p.transferN) bits2.push('اتحول ' + arDigits(p.transferN));
+            line = bits2.join(' · ');
           }
           return '<button class="dt-i dt-' + p.key + (shownN(p) ? '' : ' zero') + (sub ? ' dt-stack' : '') + '" type="button" data-act="daysum" data-k="' + p.key + '" data-day="' + esc(iso) + '">' +
             '<span class="dt-l"><b>' + arDigits(shownN(p)) + '</b>' + esc(p.label) + '</span>' + sub +
             '<span class="dt-sub2">' + esc(line) + '</span></button>';
         }).join('') +
-        '<button class="dt-i dt-tot' + (grandN ? '' : ' zero') + '" type="button" data-act="daysum" data-k="total" data-day="' + esc(iso) + '"><b>' + arDigits(grandN) + '</b>\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a</button>' +
+        '<button class="dt-i dt-tot' + (grandN ? '' : ' zero') + '" type="button" data-act="daysum" data-k="total" data-day="' + esc(iso) + '"><span class="dt-l"><b>' + arDigits(grandN) + '</b>\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a</span></button>' +
       '</div>' +
       (grandAll ? '<div class="daytot-s">' + esc(words) + ' <b>— الإجمالي ' + arDigits(grandAll) + '</b>' +
                  ' <span class="daytot-cos">· تم إنجاز ' + arDigits(doneAll) + '</span>' +
-                 (leftAll ? ' <span class="daytot-open">· متبقي ' + arDigits(leftAll) + '</span>' : '') + '</div>'
+                 (leftAll ? ' <span class="daytot-open">· متبقي ' + arDigits(leftAll) + '</span>' : '') +
+                 (cancAll ? ' <span class="daytot-cos">· اتكنسل ' + arDigits(cancAll) + '</span>' : '') +
+                 (transAll ? ' <span class="daytot-cos">· اتحول ' + arDigits(transAll) + '</span>' : '') + '</div>'
              : '<div class="daytot-s">مفيش حاجة اتسجلت في اليوم ده لسه</div>') +
       '<div class="daytot-x">كل رقم = عدد الكروت في البلوك: اللي خلص في اليوم ده واللي لسه متبقي ومسجل فيه. دوس على أي بلوك تشوف كروته (تم إنجاز / متبقي)</div>' +
       (workMs(iso) > 0 ? '<div class="daytot-w"><span class="dtw-ic">\u23F0</span>ساعات العمل: <b>' + esc(hoursWorkText(workMs(iso))) + '</b></div>' : '') +
@@ -8714,26 +8725,38 @@
     var list = daySumLists(k, day);
     var done = list.done.slice().sort(sortItems);
     var left = list.left.slice().sort(sortItems);
+    var canc = (list.cancel || []).slice().sort(sortItems);
+    var trans = (list.transfer || []).slice().sort(sortItems);
+    var totalN = (list.all || []).length || (done.length + left.length + canc.length + trans.length);
+    var meta;
+    if (k === 'cancel') meta = 'اتكنسل ' + arDigits(canc.length || done.length);
+    else if (k === 'transfer') meta = 'اتحوّل ' + arDigits(trans.length || done.length);
+    else if (k === 'defer') meta = 'اترحّل ' + arDigits(done.length);
+    else {
+      meta = 'الإجمالي ' + arDigits(totalN) + ' · تم إنجاز ' + arDigits(done.length) + ' · متبقي ' + arDigits(left.length) +
+        (canc.length ? ' · اتكنسل ' + arDigits(canc.length) : '') +
+        (trans.length ? ' · اتحول ' + arDigits(trans.length) : '');
+    }
+    var sec = function (title, arr, kind2) {
+      if (!arr.length) return '';
+      return '<div class="ds-h">' + title + ' <span class="stchip s-cnt">' + arDigits(arr.length) + '</span></div>' +
+        '<div class="nums-l">' + arr.map(function (it) { return daySumRow(it, kind2); }).join('') + '</div>';
+    };
     var h = '<div class="sheet-bg" data-act="sheet-close"></div>' +
       '<div class="sheet sheet-nums" role="dialog" aria-modal="true">' +
         '<div class="sheet-h"><div class="sheet-t">' + esc(daySumLabel(k)) + '</div>' +
           '<button class="ico" data-act="sheet-close" type="button" aria-label="إغلاق">✕</button></div>' +
-        '<div class="nums-meta">' + esc(fmtDayLong(day)) + ' \u00b7 ' +
-          (k === 'cancel' ? ('اتكنسل ' + arDigits(done.length))
-            : k === 'transfer' ? ('اتحوّل ' + arDigits(done.length))
-            : ('تم إنجاز ' + arDigits(done.length) + ' \u00b7 متبقي ' + arDigits(left.length))) + '</div>' +
+        '<div class="nums-meta">' + esc(fmtDayLong(day)) + ' \u00b7 ' + esc(meta) + '</div>' +
         '<div class="sheet-b nums-b">';
-    if (!done.length && !left.length) {
+    if (!done.length && !left.length && !canc.length && !trans.length) {
       h += '<div class="nums-empty">مفيش كروت في البلوك ده النهاردة</div>';
+    } else if (k === 'cancel' || k === 'transfer' || k === 'defer') {
+      h += sec(k === 'cancel' ? 'اتكنسل' : (k === 'transfer' ? 'اتحوّل' : 'اترحّل'), done, k);
     } else {
-      if (done.length) {
-        h += '<div class="ds-h">' + (k === 'cancel' ? 'اتكنسل' : k === 'transfer' ? 'اتحوّل' : k === 'defer' ? 'اترحّل' : 'تم إنجاز') + ' <span class="stchip s-cnt">' + arDigits(done.length) + '</span></div>' +
-          '<div class="nums-l">' + done.map(function (it) { return daySumRow(it, (k === 'total' || k === 'cancel' || k === 'transfer' || k === 'defer') ? k : 'done'); }).join('') + '</div>';
-      }
-      if (left.length) {
-        h += '<div class="ds-h">متبقي <span class="stchip s-cnt">' + arDigits(left.length) + '</span></div>' +
-          '<div class="nums-l">' + left.map(function (it) { return daySumRow(it, 'left'); }).join('') + '</div>';
-      }
+      h += sec('تم إنجاز', done, k === 'total' ? 'total' : 'done');
+      h += sec('متبقي', left, k === 'total' ? 'total' : 'left');
+      h += sec('اتكنسل', canc, 'cancel');
+      h += sec('اتحول', trans, 'transfer');
     }
     h += '</div></div>';
     return h;
@@ -10589,7 +10612,9 @@
       var wkS2 = weekStart(S.viewDate || todayISO());
       var dA = (S.areaDraft && S.areaDraft.area) || '';
       var dS = S.areaDraft ? S.areaDraft.shift : null;
-      if (dA) S.areas[wkS2] = dA; else delete S.areas[wkS2];
+      var dayS2 = String(S.viewDate || todayISO()).slice(0, 10);
+      S.areaDays = S.areaDays || {};
+      if (dA) { S.areaDays[dayS2] = dA; S.areas[wkS2] = dA; } else { delete S.areaDays[dayS2]; delete S.areas[wkS2]; }
       if (dS === true) S.shifts[wkS2] = true;
       else if (dS === false) S.shifts[wkS2] = false;
       else delete S.shifts[wkS2];
