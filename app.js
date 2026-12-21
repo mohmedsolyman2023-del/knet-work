@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 16:08:38 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 17:15:55 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -1692,8 +1692,8 @@
         terminalType: String(o.terminalType || '').trim(),
         place: String(o.place || '').trim(),
         merchantNo: String(o.merchantNo || '').trim(),
-        date: String(o.date || '').slice(0, 10) || todayISO(),
-        arrivedAt: Number(o.arrivedAt) || 0,
+        date: todayISO(),
+        arrivedAt: 0,
         notes: tidyText(o.notes || ''),
         contact: String(o.contact || o.phone || (Array.isArray(o.phones) ? o.phones.join(', ') : (o.phones || ''))).trim(),
         at: normClock(o.at || o.time || ''),
@@ -1710,6 +1710,11 @@
         groupInto: String(o.groupInto || '').trim(),
         closeAt: normClock(o.closeAt || o.close_time || o.closeTime || '')
       };
+      // تاريخ الورقة نفسها بيتحفظ في الملاحظات — الكارت بيتسجل بتاريخ يوم الإضافة
+      var paperDate = String(o.date || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(paperDate) && paperDate !== d.date) {
+        d.notes = tidyText((d.notes ? d.notes + ' · ' : '') + 'تاريخ الورقة: ' + fmtDayShort(paperDate) + ' ' + paperDate.slice(0, 4));
+      }
       if (!d.merchant && !d.terminal && !d.faultNo) return null;
       return d;
     } catch (e) { return null; }
@@ -2036,12 +2041,19 @@
       var bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       var json = JSON.parse(new TextDecoder('utf-8').decode(bytes));
-      var date = json && json.date ? String(json.date) : todayISO();
+      var today0 = todayISO();
       var list = (json && (json.items || json.entries)) || (Array.isArray(json) ? json : []);
       var out = [];
       list.forEach(function (x) {
         if (!x || typeof x !== 'object') return;
-        out.push(normalize(x, date));
+        // الكارت بيتسجل بتاريخ يوم الإضافة، وتاريخ الورقة بيتحفظ في الملاحظات
+        var paper0 = String(x.date || (json && json.date) || '').slice(0, 10);
+        var row0 = Object.assign({}, x);
+        row0.date = today0;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(paper0) && paper0 !== today0) {
+          row0.notes = tidyText((row0.notes ? String(row0.notes) + ' · ' : '') + 'تاريخ الورقة: ' + fmtDayShort(paper0) + ' ' + paper0.slice(0, 4));
+        }
+        out.push(normalize(row0, today0));
       });
       return out.length ? mergeParsed(out) : null;
     } catch (e) {
@@ -10825,7 +10837,14 @@
       if (ldupList.length && ldupList.some(isReplacement)) { toast('كارت التبديل موجود. عدّل الكارت من التطبيق عشان يفضل تأكيد الاستلام محفوظ.'); return; }
       S.linkAdd = null;
       cleanAddUrl();
-      if (liso !== todayISO()) S.viewDate = liso;
+      // الكارت بيتسجل بتاريخ يوم الإضافة: نرجّع الشاشة على يوم النهاردة عشان يبان على طول
+      S.viewDate = '';
+      S.tab = 'all';
+      S.q = '';
+      S.dayRep = '';
+      S.report = false;
+      S.month = '';
+      S.wsum = '';
       if (ldup) {
         var merged = mergeItemInto(JSON.parse(JSON.stringify(ldup)), litem);
         var drop = ldupList.slice(1).map(function (x) { return x.id; });
