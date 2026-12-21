@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 17:59:16 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 18:01:26 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2906,18 +2906,28 @@
     return out || [];
   }
 
+  // عدّاد التاب = نفس رقم بلوك ملخص اليوم بالظبط (مصدر واحد: daySummaryParts)
   function openCountFor(tabKey) {
     if (tabKey === 'defer') return deferredList().length;
-    // التحويل عدّاد مراحل بنفس نطاق ملخص اليوم (نفس اللي الشيت بيعرضه)
-    if (tabKey === 'transfer') return daySummaryParts(selDay()).transfer || 0;
-    var seen = {}, tot = 0;
+    var dsp = daySummaryParts(selDay());
+    var partOf = function (k) {
+      return (dsp.parts || []).filter(function (x) { return x.key === k; })[0] || null;
+    };
+    var tot = function (p) { return p ? ((p.doneN || 0) + (p.leftN || 0)) : 0; };
+    if (tabKey === 'transfer') return (partOf('transfer') || {}).n || 0;
+    if (tabKey === 'cancel') return (partOf('cancel') || {}).n || 0;
+    if (tabKey === 'all') {
+      return ['new', 'volt', 'approve', 'remove'].reduce(function (a, k) { return a + tot(partOf(k)); }, 0);
+    }
+    if (tabKey === 'new' || tabKey === 'volt' || tabKey === 'approve' || tabKey === 'remove') return tot(partOf(tabKey));
+    var seen = {}, n2 = 0;
     tabItems(tabKey).forEach(function (it) {
       var rk = cardRefKey(it);
       if (seen[rk]) return;
       seen[rk] = 1;
-      tot++;
+      n2++;
     });
-    return tot;
+    return n2;
   }
 
   function bulkCount() {
@@ -7558,9 +7568,9 @@
     var parts = dsp.parts;
     var total = dsp.total;
     // الرقم في البلوك = اللي لسه متبقي (نفس اللي تاب النوع بيعرضه)، والتفاصيل في السطر
-    var shownN = function (p) { return p.status ? (p.n || 0) : (p.leftN || 0); };
+    var shownN = function (p) { return p.status ? (p.n || 0) : ((p.doneN || 0) + (p.leftN || 0)); };
     var grandN = parts.reduce(function (a, p3) { return a + shownN(p3); }, 0);
-    var grandAll = parts.reduce(function (a, p3) { return a + (p3.status ? (p3.n || 0) : ((p3.doneN || 0) + (p3.leftN || 0))); }, 0);
+    var grandAll = grandN;
     // السطر بيتولد من نفس أرقام البلوكات (مصدر واحد) — مفيش رقم بيتحسب مرتين
     var doneAll = parts.reduce(function (a, p4) { return a + (p4.status ? (p4.n || 0) : (p4.doneN || 0)); }, 0);
     var leftAll = parts.reduce(function (a, p4) { return a + (p4.status ? 0 : (p4.leftN || 0)); }, 0);
@@ -7585,7 +7595,7 @@
             line = p.n ? (stLbl + ' ' + arDigits(p.n)) : zeroLbl;
           } else {
             var devsN = (p.key === 'new' && pDev) ? (' (' + arDigits(pDev) + ' \u0623\u062c\u0647\u0632\u0629)') : '';
-            line = 'تم إنجاز ' + arDigits(p.doneN || 0) + ' · إجمالي ' + arDigits((p.doneN || 0) + (p.leftN || 0)) + devsN;
+            line = 'تم إنجاز ' + arDigits(p.doneN || 0) + ' · متبقي ' + arDigits(p.leftN || 0) + devsN;
           }
           return '<button class="dt-i dt-' + p.key + (shownN(p) ? '' : ' zero') + (sub ? ' dt-stack' : '') + '" type="button" data-act="daysum" data-k="' + p.key + '" data-day="' + esc(iso) + '">' +
             '<span class="dt-l"><b>' + arDigits(shownN(p)) + '</b>' + esc(p.label) + '</span>' + sub +
@@ -7593,9 +7603,9 @@
         }).join('') +
         '<button class="dt-i dt-tot' + (grandN ? '' : ' zero') + '" type="button" data-act="daysum" data-k="total" data-day="' + esc(iso) + '"><b>' + arDigits(grandN) + '</b>\u0627\u0644\u0625\u062c\u0645\u0627\u0644\u064a</button>' +
       '</div>' +
-      (grandAll ? '<div class="daytot-s">' + (grandN ? ('متبقي ' + esc(words)) : 'كله خلص') +
-                 ' <b>— تم إنجاز ' + arDigits(doneAll) + '</b>' +
-                 ' <span class="daytot-cos">· إجمالي اليوم ' + arDigits(grandAll) + '</span>' + '</div>'
+      (grandAll ? '<div class="daytot-s">' + esc(words) + ' <b>— الإجمالي ' + arDigits(grandAll) + '</b>' +
+                 ' <span class="daytot-cos">· تم إنجاز ' + arDigits(doneAll) + '</span>' +
+                 (leftAll ? ' <span class="daytot-open">· متبقي ' + arDigits(leftAll) + '</span>' : '') + '</div>'
              : '<div class="daytot-s">مفيش حاجة اتسجلت في اليوم ده لسه</div>') +
       '<div class="daytot-x">كل رقم = عدد الكروت في البلوك: اللي خلص في اليوم ده واللي لسه متبقي ومسجل فيه. دوس على أي بلوك تشوف كروته (تم إنجاز / متبقي)</div>' +
       (workMs(iso) > 0 ? '<div class="daytot-w"><span class="dtw-ic">\u23F0</span>ساعات العمل: <b>' + esc(hoursWorkText(workMs(iso))) + '</b></div>' : '') +
