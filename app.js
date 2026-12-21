@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 18:06:01 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 18:29:36 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -7509,8 +7509,8 @@
       p2.cancelN = sl.cancel.length;
       p2.transferN = sl.transfer.length;
       p2.allN = sl.all.length;
-      // الأجهزة = مجموع الأرقام الفعلية على كل كروت التركيب في اليوم (خلص أو لسه)
-      if (p2.key === 'new') {
+      // الأجهزة = مجموع الأرقام الفعلية على كروت النوع في اليوم (خلص أو لسه)
+      {
         var devSet = {};
         sl.done.concat(sl.left).forEach(function (it) {
           var tl = termList(it);
@@ -7531,8 +7531,16 @@
     KINDS.forEach(function (k) { all = all.concat(L[k.key] || []); });
     all.sort(function (a, b) { return (achAtOf(b) || 0) - (achAtOf(a) || 0); });
     L.total = all;
+    // أجهزة التركيب = كل الأرقام على كروت التركيب في اليوم (خلصت أو لسه) — نفس مصدر البلوك
+    var newDevAll = 0, devAllKinds = 0;
+    parts.forEach(function (p5) {
+      if (p5.status) return;
+      var dN = p5.devs || 0;
+      devAllKinds += dN;
+      if (p5.key === 'new') newDevAll = dN;
+    });
     return {
-      parts: parts, total: grandTotal, typesTotal: total, newDev: Object.keys(devs).length + devNo, devTotal: devTotal,
+      parts: parts, total: grandTotal, typesTotal: total, newDev: newDevAll, devTotal: devAllKinds,
       coTotal: coTotal, coAll: count(coAll), open: openN, lists: L,
       cos: count(co['new']), cancel: L.cancel.length, transfer: L.transfer.length, defer: L.defer.length
     };
