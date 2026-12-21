@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 18:29:36 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 18:38:33 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -1784,6 +1784,22 @@
   function installUnion(item, incoming) {
     return termList({ terminals: termList(item).concat(termList(incoming)) });
   }
+  // فرق بين كارت محفوظ واللينك الجاي: الأجهزة + الحقول اللي بتتغيّر
+  function installDiff(it, incoming) {
+    var out = [];
+    var a = termList(it), b = termList(incoming);
+    var na = a.map(normTerm), nb = b.map(normTerm);
+    var added = b.filter(function (t) { return na.indexOf(normTerm(t)) < 0; });
+    var removed = a.filter(function (t) { return nb.indexOf(normTerm(t)) < 0; });
+    if (added.length || removed.length) out.push({ k: 'terminals', label: 'أرقام الأجهزة', from: a.join(', '), to: b.join(', ') });
+    [['merchantNo', 'رقم التاجر'], ['bank', 'البنك'], ['place', 'المكان'], ['terminalType', 'نوع الجهاز'], ['notes', 'الملاحظات']].forEach(function (f) {
+      var cur = String(it[f[0]] == null ? '' : it[f[0]]).trim();
+      var inc = String(incoming[f[0]] == null ? '' : incoming[f[0]]).trim();
+      if (inc && cur && inc !== cur) out.push({ k: f[0], label: f[1], from: cur, to: inc });
+    });
+    return out;
+  }
+
   function installationMatches(incoming) {
     var company = dayMergeKey(incoming), terms = termList(incoming).map(normTerm);
     var refs = installRefs(incoming), place = installPlace(incoming), merchantNo = installMerchantNo(incoming);
@@ -1808,14 +1824,19 @@
       var oldPlace = installPlace(it), oldNo = installMerchantNo(it);
       var branchConflict = (place && oldPlace && place !== oldPlace) || (merchantNo && oldNo && merchantNo !== oldNo);
       var refConflict = refs.length && oldRefs.length && !sameRef;
+      var diff = installDiff(it, incoming);
+      var termsChanged = diff.some(function (x) { return x.k === 'terminals'; });
       var blocked = !sameDay ? 'الكارت في يوم تاني' : !sameName ? 'اسم الشركة مختلف' : refConflict ? 'رقم الطلب مختلف' : branchConflict ? 'بيانات الفرع مختلفة' :
+        // نفس الطلب والأرقام مختلفة = تصحيح مش تكرار: بنعرض التحديث بدل المنع
+        (sameRef && diff.length) ? '' :
         (it.state === 'done' || doneAtOf(it)) ? 'الكارت اتسلّم بالفعل' :
         isReplacement(it) !== isReplacement(incoming) ? 'كارت تبديل مختلف عن نوع الطلب' :
         oldReceived(it) ? 'استلام القديم متسجل بالفعل' : '';
       if (!blocked && draftPatch(it)) blocked = 'فيه تعديلات مش متحفظة على الكارت';
       var dup = (sameRef && hasTerm) || (!branchConflict && !refConflict && sameDay && sameName && (sameRef || hasTerm));
       var union = installUnion(it,incoming);
-      return { it:it, blocked:blocked, denyNew:!!dup, union:union,
+      var canUpdate = !!((sameRef && termsChanged) || (sameRef && diff.length && blocked === ''));
+      return { it:it, blocked:blocked, denyNew:!!dup && !canUpdate, union:union, diff:diff, canUpdate:canUpdate,
         added:union.length-termList(it).length };
     }).filter(Boolean);
   }
@@ -1911,9 +1932,15 @@
         '<b dir="auto">' + esc(it.merchant || 'بدون اسم') + '</b>' +
         '<span>' + esc(meta || 'الفرع مش مسجل') + '</span>' +
         '<bdi dir="ltr">' + esc(termList(it).join(', ')) + '</bdi>' +
-        (r.blocked ? '<div class="ia-block">' + esc(r.blocked) + '</div>' :
-          '<button class="ip-btn' + (selected === r ? ' on' : '') + '" data-act="ia-pick" data-id="' + esc(it.id) + '" type="button">' +
-           (selected === r ? 'الكارت المختار' : 'اختار الكارت ده') + '</button>') + '</div>';
+        ((r.diff && r.diff.length) ? '<div class="ia-diff">' + r.diff.map(function (d2) {
+          return '<div class="ia-diff-r"><span class="ia-diff-k">' + esc(d2.label) + '</span>' +
+            '<span class="ia-diff-v" dir="auto"><s>' + esc(d2.from) + '</s> \u2190 ' + esc(d2.to) + '</span></div>';
+        }).join('') + '</div>' : '') +
+        (r.canUpdate
+          ? '<button class="ip-btn ia-upd" data-act="ia-update" data-id="' + esc(it.id) + '" type="button">تحديث الكارت</button>'
+          : (r.blocked ? '<div class="ia-block">' + esc(r.blocked) + '</div>' :
+            '<button class="ip-btn' + (selected === r ? ' on' : '') + '" data-act="ia-pick" data-id="' + esc(it.id) + '" type="button">' +
+             (selected === r ? 'الكارت المختار' : 'اختار الكارت ده') + '</button>')) + '</div>';
     }).join('');
     return '<div class="la-mask ia-mask"><section class="la" role="dialog" aria-modal="true" aria-label="أضف على تركيب موجود">' +
       '<div class="la-h">إضافة أجهزة للتركيب</div><div class="la-name" dir="auto">' + esc(st.item.merchant) + '</div>' +
@@ -8481,6 +8508,24 @@
     return out + '</div>';
   }
 
+  // أرقام الأجهزة جوّه الكارت: كل رقم ليه قلم تعديل
+  function cardTermsHtml(it) {
+    var terms = termList(it);
+    if (!terms.length) return '';
+    var ed = (S.termEdit && S.termEdit.id === it.id) ? S.termEdit : null;
+    return '<div class="card-terms">' +
+      '<span class="ct-k">أرقام الأجهزة (' + arDigits(terms.length) + ')</span>' +
+      '<div class="ct-row">' + terms.map(function (t2) {
+        if (ed && ed.from === t2) {
+          return '<span class="ct-edit"><input class="in" id="ct-in" dir="ltr" inputmode="numeric" value="' + esc(ed.val) + '">' +
+            '<button class="mini-edit" data-act="term-save" data-id="' + esc(it.id) + '" type="button">حفظ</button>' +
+            '<button class="mini-edit" data-act="term-cancel" type="button">إلغاء</button></span>';
+        }
+        return '<span class="ct-chip"><bdi dir="ltr">' + esc(t2) + '</bdi>' +
+          '<button class="ct-pen" data-act="term-edit" data-id="' + esc(it.id) + '" data-term="' + esc(t2) + '" type="button" aria-label="تعديل الرقم">\u270E</button></span>';
+      }).join('') + '</div></div>';
+  }
+
   function viewPanel(it) {
     var v = eff(it);
     var st = v.state || '';
@@ -8488,6 +8533,7 @@
     var notes = v.notes || '';
     var h = '<div class="panel">' +
       cardCoHtml(it) +
+      cardTermsHtml(it) +
       proofCardHtml(it) +
       companyHistoryHtml(it) +
       '<div class="panel-tools">' +
@@ -10676,6 +10722,30 @@
       if (S.openId) scrollOpenedIntoView();
       return;
     }
+    if (act === 'term-edit') {
+      S.termEdit = { id: t.getAttribute('data-id') || '', from: t.getAttribute('data-term') || '', val: t.getAttribute('data-term') || '' };
+      render();
+      var ci = document.getElementById('ct-in');
+      if (ci) { ci.focus(); ci.select(); }
+      return;
+    }
+    if (act === 'term-cancel') { S.termEdit = null; render(); return; }
+    if (act === 'term-save') {
+      var teId = t.getAttribute('data-id') || '';
+      var te = S.termEdit;
+      var teIt = (S.items || []).filter(function (x) { return x.id === teId; })[0];
+      var el8 = document.getElementById('ct-in');
+      var nv = normTerm(el8 ? el8.value : (te ? te.val : ''));
+      if (!te || !teIt) { S.termEdit = null; render(); return; }
+      if (!nv) { toast('اكتب رقم الجهاز.'); return; }
+      if (termList(teIt).map(normTerm).indexOf(nv) >= 0 && nv !== normTerm(te.from)) { toast('الرقم ده موجود بالفعل في الكارت.'); return; }
+      var terms8 = termList(teIt).map(function (x) { return normTerm(x) === normTerm(te.from) ? nv : x; });
+      var patch8 = { terminals: terms8, terminal: terms8[0] || '' };
+      patch8.logs = logList(teIt).concat([{ id: uid(), at: Date.now(), text: 'اتعدّل رقم الجهاز: ' + te.from + ' \u2190 ' + nv }]);
+      S.termEdit = null;
+      updateItem(teId, patch8).then(function () { render(); toast('اتعدّل الرقم'); }).catch(function () {});
+      return;
+    }
     if (act === 'daysum') {
       S.sheet = { mode: 'daysum', k: t.getAttribute('data-k') || 'new', day: t.getAttribute('data-day') || selDay() };
       renderSheet(); return;
@@ -10939,6 +11009,30 @@
     if (act === 'carry-yes') { carryLate(); return; }
     if (act === 'carry-no') { skipCarry(); return; }
     if (act === 'merge-undo') { undoMerge(); return; }
+    if (act === 'ia-update' && S.installAppend && !S.installAppend.busy) {
+      var stU = S.installAppend;
+      var idU = t.getAttribute('data-id') || '';
+      var itU = (S.items || []).filter(function (x) { return x.id === idU; })[0];
+      if (!itU) return;
+      var incU = stU.item;
+      var oldT = termList(itU), newT = termList(incU);
+      var patchU = { terminals: newT, terminal: newT[0] || '' };
+      [['merchantNo'], ['bank'], ['place'], ['terminalType']].forEach(function (f) {
+        var v = String(incU[f[0]] == null ? '' : incU[f[0]]).trim();
+        if (v && v !== String(itU[f[0]] == null ? '' : itU[f[0]]).trim()) patchU[f[0]] = v;
+      });
+      var nU = String(incU.notes == null ? '' : incU.notes).trim();
+      if (nU && nU !== String(itU.notes || '').trim()) patchU.notes = nU;
+      patchU.logs = logList(itU).concat([{ id: uid(), at: Date.now(), text: 'اتحدّث من لينك: الأجهزة ' + oldT.join(', ') + ' \u2190 ' + newT.join(', ') }]);
+      var srcU = stU.source;
+      S.installAppend = null;
+      if (srcU === 'link') { S.linkAdd = null; cleanAddUrl(); }
+      updateItem(idU, patchU).then(function () {
+        S.openId = idU; S.tab = 'all'; S.q = ''; S.viewDate = '';
+        render(); toast('اتحدّث الكارت \u00b7 ' + newT.length + ' \u0623\u062c\u0647\u0632\u0629');
+      }).catch(function () {});
+      return;
+    }
     if (act === 'ia-back' && S.installAppend && !S.installAppend.busy) { S.installAppend = null; render(); return; }
     if (act === 'ia-group-ok' && S.installAppend) { S.installAppend.groupOk = !!t.checked; render(); return; }
     if (act === 'ia-pick' && S.installAppend && !S.installAppend.busy) {
