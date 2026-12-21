@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-20 23:48:27 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 16:05:48 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -1059,6 +1059,8 @@
       mergeUndo: S.mergeUndo || null,
       settings: S.settings || {},
       lock: S.lock || null,
+      nbaLog: S.nbaLog || {},
+      nbaRolledOn: S.nbaRolledOn || '',
       undo: (S.undoStack || []).slice(-10),
       redo: (S.redoStack || []).slice(-10)
     };
@@ -1268,6 +1270,8 @@
     S.lastBackup = (rec && Number(rec.lastBackup)) || 0;
     S.settings = (rec && rec.settings && typeof rec.settings === 'object') ? rec.settings : {};
     S.lock = (rec && rec.lock && typeof rec.lock === 'object') ? rec.lock : null;
+    S.nbaLog = (rec && rec.nbaLog && typeof rec.nbaLog === 'object') ? rec.nbaLog : {};
+    S.nbaRolledOn = (rec && String(rec.nbaRolledOn || '')) || '';
     if (S.lock && S.lock.on) {
       S.locked = true;
       // لو الصفحة اتعملها تحديث تلقائي من السيرفس وركر في نفس اللحظة، مانقفلش تاني فورًا
@@ -1501,6 +1505,68 @@
     });
     return p;
   }
+  // قراءة لينك ملزوق (لينك كامل، أو الجزء اللي بعد #kadd=، أو JSON خام)
+  function linkPayloadFromText(txt) {
+    var s = String(txt || '').trim();
+    if (!s) return null;
+    var m = s.match(/(?:k?add)=([A-Za-z0-9_\-+/=]+)/);
+    var b64 = m ? m[1] : '';
+    if (!b64 && /^[A-Za-z0-9_\-+/=]{40,}$/.test(s) && !/[{}]/.test(s)) b64 = s;
+    if (b64) {
+      try {
+        var t = b64.replace(/-/g, '+').replace(/_/g, '/');
+        while (t.length % 4) t += '=';
+        var bin = atob(t);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return JSON.parse(new TextDecoder('utf-8').decode(bytes));
+      } catch (e) {}
+    }
+    if (/^[\[{]/.test(s)) {
+      try { return JSON.parse(s); } catch (e2) {}
+    }
+    return null;
+  }
+
+  function plRead(quiet) {
+    if (!(navigator.clipboard && navigator.clipboard.readText)) {
+      if (!quiet) { S.pasteLinkErr = 'المتصفح مش سامح يقرا الحافظة — الزق اللينك في الخانة بإيدك.'; renderSheet(); }
+      return;
+    }
+    navigator.clipboard.readText().then(function (t) {
+      var txt = String(t || '').trim();
+      if (!txt) {
+        if (!quiet) { S.pasteLinkErr = 'الحافظة فاضية — انسخ اللينك الأول وجرب تاني.'; renderSheet(); }
+        return;
+      }
+      S.pasteLinkText = txt;
+      S.pasteLinkErr = '';
+      renderSheet();
+      var e2 = document.getElementById('pltext');
+      if (e2) e2.value = txt;
+    }).catch(function () {
+      if (!quiet) { S.pasteLinkErr = 'المتصفح مش سامح يقرا الحافظة — الزق اللينك في الخانة بإيدك.'; renderSheet(); }
+    });
+  }
+
+  function viewPasteLink() {
+    var txt = S.pasteLinkText || '';
+    return '<div class="sheet-bg" data-act="sheet-close"></div>' +
+      '<div class="sheet" role="dialog" aria-modal="true">' +
+        '<div class="sheet-h"><div class="sheet-t">لصق لينك</div>' +
+          '<button class="ico" data-act="sheet-close" type="button" aria-label="إغلاق">✕</button></div>' +
+        '<div class="sheet-b">' +
+          '<div class="kn-fb-h">الصق اللينك اللي جالك (يبدأ بـ knet-work/#kadd=) أو الـJSON نفسه، وبعدها «اقرا اللينك».</div>' +
+          '<textarea class="kn-ta" id="pltext" rows="5" dir="ltr" spellcheck="false" autocomplete="off" placeholder="https://mohmedsolyman2023-del.github.io/knet-work/#kadd=...">' + esc(txt) + '</textarea>' +
+          '<div class="pl-acts">' +
+            '<button class="rep-btn" data-act="pl-read" type="button">الصق من الحافظة</button>' +
+            '<button class="rep-btn primary" data-act="pl-go" type="button">اقرا اللينك</button>' +
+          '</div>' +
+          '<div class="qk-err" id="pl-err">' + esc(S.pasteLinkErr || '') + '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
   function applyNewLink() {
     var p = readNewLink();
     if (!p) return false;
@@ -1599,20 +1665,12 @@
     return true;
   }
 
-  function readLinkAdd() {
-    var m = String(location.search || '').match(/[?&]add=([^&]+)/);
-    var hm = String(location.hash || '').match(/^#kadd=(.+)$/);
-    if (!m && !hm) return null;
+  // تحويل أي payload (من لينك أو JSON ملزوق) لكارت مراجعة
+  function linkDraftOf(o) {
+    if (Array.isArray(o)) o = o[0];
+    if (o && Array.isArray(o.items)) o = o.items[0];
+    if (!o || typeof o !== 'object') return null;
     try {
-      var b64 = (m ? decodeURIComponent(m[1]) : hm[1]).replace(/-/g, '+').replace(/_/g, '/');
-      while (b64.length % 4) b64 += '=';
-      var bin = atob(b64);
-      var bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var o = JSON.parse(new TextDecoder('utf-8').decode(bytes));
-      if (Array.isArray(o)) o = o[0];
-      if (o && Array.isArray(o.items)) o = o.items[0];
-      if (!o || typeof o !== 'object') return null;
       var k = String(o.kind || '').toLowerCase().trim();
       var kind = '';
       if (k === 'new' || k === 'تركيب' || k === 'تراكيب') kind = 'new';
@@ -1655,6 +1713,26 @@
       if (!d.merchant && !d.terminal && !d.faultNo) return null;
       return d;
     } catch (e) { return null; }
+  }
+
+  function readLinkAdd() {
+    var m = String(location.search || '').match(/[?&]add=([^&#\s]+)/);
+    var hm = String(location.hash || '').match(/#(?:kadd|add)=([^&#\s]+)/);
+    if (!m && !hm) return null;
+    try {
+      var b64 = (m ? decodeURIComponent(m[1]) : hm[1]).replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var o = JSON.parse(new TextDecoder('utf-8').decode(bytes));
+      if (Array.isArray(o)) o = o[0];
+      if (o && Array.isArray(o.items)) o = o.items[0];
+      if (!o || typeof o !== 'object') { S.linkErr = true; return null; }
+      var d = linkDraftOf(o);
+      if (!d) { S.linkErr = true; return null; }
+      return d;
+    } catch (e) { S.linkErr = true; return null; }
   }
 
   function linkDupList(d) {
@@ -2607,6 +2685,7 @@
       '<button class="act-b act-add' + (S.addMenu ? ' on' : '') + '" data-act="add-menu" type="button" aria-expanded="' + (S.addMenu ? 'true' : 'false') + '">+ إضافة</button>' +
       '<button class="act-b' + (dupN ? ' merge-on' : '') + '" data-act="merge-scan" type="button"' +
         (dupN ? ' title="' + esc(dupN + ' كارت متشابه') + '"' : '') + '>دمج المتشابه</button>' +
+      '<button class="act-b" data-act="paste-link" type="button">لصق لينك</button>' +
       '<button class="act-b" data-act="backup" type="button">نسخة احتياطية</button>' +
       '<button class="act-b" data-act="lock-edit" type="button">' + ((S.lock && S.lock.on) ? 'قفل التطبيق: شغال' : 'قفل التطبيق') + '</button>' +
       '<button class="act-b' + (S.settings && S.settings.dark ? ' on' : '') + '" data-act="theme-dark" type="button">' + (S.settings && S.settings.dark ? 'الوضع الليلي ✓' : 'الوضع الليلي') + '</button>' +
@@ -2620,6 +2699,7 @@
     return '<div class="addmenu" role="menu">' +
       '<button class="addm-i" data-act="quick" type="button">إضافة سريعة</button>' +
       '<label class="addm-i addm-photo">من صورة<input id="kp-file-top" type="file" accept="image/*,application/pdf"></label>' +
+      '<button class="addm-i" data-act="paste-link" type="button">لصق لينك</button>' +
       '<button class="addm-i" data-act="import" type="button">استيراد</button>' +
       '<button class="addm-i" data-act="bk-import" type="button">استيراد نسخة</button>' +
       '<button class="addm-i' + (S.selOn ? ' on' : '') + '" data-act="sel-toggle" type="button">' + (S.selOn ? 'إلغاء التحديد' : 'تحديد') + '</button>' +
@@ -2751,6 +2831,7 @@
     out += viewAreaBar(S.viewDate || todayISO());
     out += noticeCenterHtml();
     out += autoBackupBanner();
+    if (S.tab === 'bank') out += nbaBarHtml();
 
     if (S.tab === 'all') {
       if (S.viewDate) out += dayBar();
@@ -3420,6 +3501,141 @@
       var k = kindOf(it);
       return k === 'new' || k === 'volt' || k === 'approve' || k === 'remove';
     });
+  }
+
+  /* ---------- ترحيل قايمة NBA لوحدها ١٢ بالليل ---------- */
+
+  // البند المفتوح في NBA بيكمّل معاه لليوم الجديد، والمقفول يفضل بتاريخ اليوم اللي خلص فيه.
+  // اليوم اللي سابته القايمة بيتسجل في سجل بالأيام يرجعله في أي وقت.
+  function nbaSnapshotLog(today) {
+    var log = S.nbaLog || (S.nbaLog = {});
+    var byDay = {};
+    (S.items || []).forEach(function (it) {
+      if (!isNba(it)) return;
+      var d = String(it.date || '');
+      if (!d || d >= today) return;
+      if (!byDay[d]) byDay[d] = [];
+      byDay[d].push({
+        id: it.id,
+        merchant: String(it.merchant || ''),
+        faultNo: String(it.faultNo || it.ref || ''),
+        terminal: termList(it)[0] || '',
+        kind: kindOf(it),
+        done: (it.state || '') === 'done'
+      });
+    });
+    Object.keys(byDay).forEach(function (d) {
+      log[d] = byDay[d];
+      if (log[d].length > 400) log[d] = log[d].slice(-400);
+    });
+  }
+
+  function nbaAutoCarry(silent) {
+    var today = todayISO();
+    var moved = [];
+    nbaSnapshotLog(today);
+    var next = (S.items || []).map(function (it) {
+      if (!isNba(it)) return it;
+      if ((it.state || '') === 'cancel') return it;
+      var d = String(it.date || '');
+      if (!d || d >= today) return it;
+      // البند اللي خلص بيتقفل ويتسجل بتاريخ اليوم اللي خلص فيه
+      if ((it.state || '') === 'done' || doneAtOf(it)) return it;
+      moved.push(it);
+      return Object.assign({}, it, {
+        date: today,
+        carriedFrom: String(it.carriedFrom || d),
+        carriedAt: Date.now(),
+        nbaCarried: Number(it.nbaCarried || 0) + 1
+      });
+    });
+    if (!moved.length) {
+      S.nbaRolledOn = today;
+      return Promise.resolve(0);
+    }
+    S.items = next;
+    S.nbaRolledOn = today;
+    return storeSave().then(function () {
+      if (!silent) {
+        S.notice = 'قايمة NBA اترحلت لوحدها — ' + cardCount(moved) + ' كارت مفتوح كمّل معاك لليوم الجديد.';
+        render();
+      }
+      return moved.length;
+    }).catch(function () { return 0; });
+  }
+
+  // الترحيل بيحصل على ١٢ بالليل حتى لو التطبيق مقفول: أول ما يفتح بيحسب اليوم ويظبط
+  function nbaDayTick() {
+    if (S.nbaRolledOn === todayISO()) return;
+    nbaAutoCarry(false);
+  }
+
+  function armNbaMidnight() {
+    try {
+      var now = Date.now();
+      var at = parseKwt(shiftISO(isoDateKwt(now), 1), '00:00') + 5000;
+      var wait = Math.max(20000, at - now);
+      setTimeout(function () {
+        nbaDayTick();
+        armNbaMidnight();
+      }, Math.min(wait, 2147000000));
+    } catch (e) {}
+  }
+
+  function nbaLogDays() {
+    var log = S.nbaLog || {};
+    return Object.keys(log).filter(function (d) { return log[d] && log[d].length; }).sort().reverse();
+  }
+
+  function nbaBarHtml() {
+    if (S.tab !== 'bank') return '';
+    var days = nbaLogDays();
+    var n = (S.items || []).filter(isNba).length;
+    return '<div class="nba-bar">' +
+      '<div class="nba-bar-t">قايمة NBA بترحّل لوحدها كل يوم ١٢ بالليل — المفتوح بيكمّل معاك، والمقفول بيتسجل بتاريخه.</div>' +
+      '<div class="nba-bar-b">' +
+        '<span class="nba-bar-n">' + esc(arDigits(n) + ' في القايمة') + '</span>' +
+        (days.length ? '<button class="mini-edit" data-act="nba-log" type="button">سجل الأيام (' + days.length + ')</button>' : '') +
+      '</div>' +
+    '</div>';
+  }
+
+  function viewNbaLog() {
+    var days = nbaLogDays();
+    var h = '<div class="sheet-bg" data-act="sheet-close"></div>' +
+      '<div class="sheet sheet-nums" role="dialog" aria-modal="true">' +
+        '<div class="sheet-h"><div class="sheet-t">سجل قايمة NBA</div>' +
+          '<button class="ico" data-act="sheet-close" type="button" aria-label="إغلاق">✕</button></div>' +
+        '<div class="nums-meta">كل يوم قايمة NBA بتاعته محفوظة هنا — تقدر ترجع لأي يوم.</div>' +
+        '<div class="sheet-b nums-b">';
+    if (!days.length) {
+      h += '<div class="nums-empty">مفيش أيام في السجل لسه — السجل بيبدأ من أول ترحيل ١٢ بالليل.</div>';
+    } else {
+      h += '<div class="nba-log">' + days.map(function (d) {
+        var list = S.nbaLog[d] || [];
+        var openN = list.filter(function (x) { return !x.done; }).length;
+        var on = !!(S.nbaLogOpen && S.nbaLogOpen[d]);
+        var hh = '<div class="nba-day">' +
+          '<button class="nba-day-h" data-act="nba-log-day" data-day="' + esc(d) + '" type="button">' +
+            '<span class="nba-day-d">' + esc(fmtDay(d)) + '</span>' +
+            '<span class="nba-day-n">' + esc(cardCount(list)) + (openN ? ' · ' + arDigits(openN) + ' مفتوح' : ' · كله مقفول') + '</span>' +
+            '<span class="nba-day-a' + (on ? ' on' : '') + '">‹</span>' +
+          '</button>';
+        if (on) {
+          hh += '<div class="nba-day-b">' + list.map(function (x) {
+            var live = (S.items || []).filter(function (it) { return it.id === x.id; })[0];
+            return '<button class="nba-row" data-act="' + (live ? 'nba-log-open' : 'nba-log-noop') + '" data-id="' + esc(x.id) + '" type="button">' +
+              '<span class="nba-row-co" dir="auto">' + esc(x.merchant || 'غير محدد') + '</span>' +
+              '<span class="nba-row-r" dir="ltr">' + esc([x.faultNo, x.terminal].filter(Boolean).join(' · ')) + '</span>' +
+              '<span class="stchip ' + (x.done ? 's-done' : 's-bank') + '">' + (x.done ? 'خلص' : 'مفتوح') + '</span>' +
+            '</button>';
+          }).join('') + '</div>';
+        }
+        return hh + '</div>';
+      }).join('') + '</div>';
+    }
+    h += '</div></div>';
+    return h;
   }
 
   function lateDaysText(list) {
@@ -8539,6 +8755,8 @@
     if (!host) return;
     if (!S.sheet) { host.innerHTML = ''; return; }
     host.innerHTML = S.sheet.mode === 'nums' ? viewNums()
+      : S.sheet.mode === 'nbalog' ? viewNbaLog()
+      : S.sheet.mode === 'pastelink' ? viewPasteLink()
       : S.sheet.mode === 'newday' ? viewNewDay()
       : (S.sheet.mode === 'kind' ? viewKind() : viewSheet());
     var issueEl = host.querySelector('input[name="issue"]');
@@ -8605,6 +8823,12 @@
     storeLoad().then(function (rec) {
       applyRecord(rec);
       applyTheme();
+      // ترحيل قايمة NBA لوحده لليوم الجديد (بيحصل ١٢ بالليل حتى لو التطبيق كان مقفول)
+      nbaAutoCarry(false);
+      armNbaMidnight();
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) nbaDayTick();
+      });
       S.status = 'ready';
       // هل الجهاز/المتصفح بيدعم بصمة؟ (بيتحكم في زرار التفعيل وفي نص شاشة القفل)
       bioCheck().then(function (v) { S.bioOk = !!v; S.bioUvpaa = !!v; if (S.status === 'ready') render(); })
@@ -8622,6 +8846,9 @@
         S.notice = 'القفل اتطفي — تقدر تشغله تاني من الإعدادات.';
       }
       S.linkAdd = readLinkAdd();
+      if (!S.linkAdd && S.linkErr) {
+        S.notice = 'اللينك اللي فتحته فيه بيانات مش متقرية — ابعتلي اللينك تاني كامل زي ما هو.';
+      }
       applyNewLink();
       readSharedPayload().then(function (sp) { if (sp) applyShareLink(sp); }).catch(function () {});
       S.noteAdd = readNoteAdd();
@@ -8875,6 +9102,7 @@
       if (t.value) { S.dayRep = t.value; render(); }
       return;
     }
+    if (t.id === 'pltext') { S.pasteLinkText = t.value; return; }
     if (t.id === 'q') {
       S.q = t.value;
       render();
@@ -10208,6 +10436,54 @@
       S.openId = nId; S.openChildId = null;
       render();
       if (S.openId) scrollOpenedIntoView();
+      return;
+    }
+    if (act === 'nba-log') {
+      S.sheet = { mode: 'nbalog' };
+      renderSheet(); return;
+    }
+    if (act === 'nba-log-day') {
+      var nbd = t.getAttribute('data-day') || '';
+      S.nbaLogOpen = S.nbaLogOpen || {};
+      S.nbaLogOpen[nbd] = !S.nbaLogOpen[nbd];
+      renderSheet(); return;
+    }
+    if (act === 'nba-log-noop') { return; }
+    if (act === 'nba-log-open') {
+      var nbId = t.getAttribute('data-id') || '';
+      S.sheet = null; renderSheet();
+      if (!nbId) return;
+      S.tab = 'bank'; S.filter = 'all'; S.report = false; S.dayRep = ''; S.month = ''; S.wsum = ''; S.q = '';
+      S.viewDate = '';
+      S.openId = nbId; S.openChildId = null;
+      render();
+      if (S.openId) scrollOpenedIntoView();
+      return;
+    }
+    if (act === 'paste-link') {
+      S.pasteLinkText = '';
+      S.pasteLinkErr = '';
+      S.sheet = { mode: 'pastelink' };
+      renderSheet();
+      // لو المتصفح سامح: نقرا الحافظة على طول
+      setTimeout(function () { try { plRead(true); } catch (e) {} }, 120);
+      return;
+    }
+    if (act === 'pl-read') { plRead(); return; }
+    if (act === 'pl-go') {
+      var plEl = document.getElementById('pltext');
+      var plTxt = plEl ? String(plEl.value || '') : '';
+      S.pasteLinkText = plTxt;
+      var plD = linkDraftOf(linkPayloadFromText(plTxt));
+      if (!plD) {
+        S.pasteLinkErr = 'مش قادر أقرا اللينك ده. الصق اللينك كامل (من أوله لآخره) أو الـJSON، وجرب تاني.';
+        renderSheet();
+        return;
+      }
+      S.pasteLinkErr = '';
+      S.sheet = null;
+      S.linkAdd = plD;
+      render();
       return;
     }
     if (act === 'sheet-close') { S.sheet = null; renderSheet(); return; }
