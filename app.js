@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 21:12:50 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 21:29:14 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -8020,6 +8020,7 @@
           '<span class="stchip s-cnt">' + g.items.length + ' أجهزة</span>' +
           (urgent ? '<span class="stchip cd hot" data-cd="' + esc(urgent.id) + '">' + esc(cdText(urgent)) + '</span>' : '') +
           (g.items.some(function (x) { return x.transfer; }) ? '<span class="stchip s-transfer">تحويل</span>' : '') +
+          bankChipGroup(g) +
           (anyRuf ? '<span class="stchip s-bank">NBA</span>' : '') +
         '</span>' +
         '<span class="row-co">' + (noCo ? '' : (co ? esc(co) : '<span class="empty-inline">بدون اسم</span>')) + groupRef(g, kk) + '</span>' +
@@ -8230,6 +8231,42 @@
     return h + '</span>';
   }
 
+  // اسم البنك على الكارت: شكل قصير من حقل bank المحفوظ، ومفيش شيب لو مفيش بنك
+  var BANK_SHORT = {
+    'KFH':'KFH','KHF':'KFH','KFHB':'KFH','KFH-B':'KFH',
+    'NBK':'NBK',
+    'GBK':'GBK','GULF':'GBK',
+    'BB':'\u0628\u0631\u0642\u0627\u0646','BURGAN':'\u0628\u0631\u0642\u0627\u0646','BRGN':'\u0628\u0631\u0642\u0627\u0646',
+    'WRBA':'\u0648\u0631\u0628\u0629','WARBA':'\u0648\u0631\u0628\u0629','WB':'\u0648\u0631\u0628\u0629',
+    'AHLI':'\u0627\u0644\u0623\u0647\u0644\u064a','ABK':'\u0627\u0644\u0623\u0647\u0644\u064a','AL AHLI':'\u0627\u0644\u0623\u0647\u0644\u064a','AL-AHLI':'\u0627\u0644\u0623\u0647\u0644\u064a',
+    'CBK':'\u0627\u0644\u062a\u062c\u0627\u0631\u064a','TIJARI':'\u0627\u0644\u062a\u062c\u0627\u0631\u064a',
+    'BBYN':'\u0628\u0648\u0628\u064a\u0627\u0646','BOUBYAN':'\u0628\u0648\u0628\u064a\u0627\u0646',
+    'KIB':'KIB','QNB':'QNB','DOHA':'\u0627\u0644\u062f\u0648\u062d\u0629','DHB':'\u0627\u0644\u062f\u0648\u062d\u0629'
+  };
+
+  function bankShort(b) {
+    var raw = String(b || '').trim();
+    if (!raw) return '';
+    var up = raw.toUpperCase().replace(/\s+/g, ' ');
+    var out = BANK_SHORT[up] || raw;
+    return out.length > 10 ? out.slice(0, 10) : out;
+  }
+
+  function bankChipOf(b) {
+    var s2 = bankShort(b);
+    return s2 ? '<span class="stchip s-bnk">' + esc(s2) + '</span>' : '';
+  }
+
+  function bankChipGroup(g) {
+    var seen = {}, list = [];
+    (g.items || []).forEach(function (x) {
+      var s2 = bankShort(x && x.bank);
+      if (s2 && !seen[s2]) { seen[s2] = 1; list.push(s2); }
+    });
+    if (!list.length) return '';
+    return '<span class="stchip s-bnk">' + esc(list[0]) + (list.length > 1 ? ' +' + arDigits(list.length - 1) : '') + '</span>';
+  }
+
   function viewRow(it, num, noCo) {
     var v = eff(it);
     var st = v.state || '';
@@ -8257,6 +8294,7 @@
           ((it.phones || []).length ? '<span class="stchip s-tel"><bdi dir="ltr">' + esc(it.phones[0]) + '</bdi>' + ((it.phones || []).length > 1 ? ' +' + (it.phones.length - 1) : '') + '</span>' : '') +
           (contactOf(it, 'calls').n ? '<span class="stchip s-call">اتصال ' + arDigits(contactOf(it, 'calls').n) + '</span>' : '') +
           (contactOf(it, 'wa').n ? '<span class="stchip s-wa">واتساب ' + arDigits(contactOf(it, 'wa').n) + '</span>' : '') +
+          bankChipOf(it.bank) +
           (isNba(v) ? '<span class="stchip s-bank">NBA</span>' : '') +
           extraRefs(it).map(function (r2) { return '<span class="stchip s-ref">طلب ' + esc(r2) + '</span>'; }).join('') +
         '</span>' +
