@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 19:40:20 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 19:43:13 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2812,7 +2812,7 @@
     out += '<input type="file" id="proof-file" accept="image/*" hidden>';
 
     // شريط الترحيل أول حاجة في صفحة اليوم
-    if (!S.q && !S.dayRep && !S.month && !S.report && !S.importOpen && !S.quickOpen && !S.restore) out += carryBarHtml();
+    if (!S.q && !S.dayRep && !S.month && !S.report && !S.importOpen && !S.quickOpen && !S.restore) out += carryBarHtml() + carryQuietHtml();
 
     if (S.restore) {
       out += '<div class="imp">' +
@@ -2895,7 +2895,6 @@
       out += viewWorkCard();
       out += viewHome();
       out += viewAchievements();
-      out += carryQuietHtml();
       return out + viewFoot();
     }
 
@@ -2928,7 +2927,6 @@
 
     days.forEach(function (d) { out += viewDay(d); });
     out += viewAchievements();
-    out += carryQuietHtml();
     if (!out.trim()) {
       out += '<div class="empty"><div class="empty-t">مفيش شغل لسه</div><div class="empty-s">كل مهامك خلصت. اضغط «+ يوم جديد» وأضف اللي جاي.</div></div>';
     }
