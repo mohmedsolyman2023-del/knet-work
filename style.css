@@ -1266,8 +1266,8 @@ body{
 .stchip.cd.hot{background:#fdecea;border-color:#e6a29a;color:#b3261e;font-weight:700}
 
 /* ---------- الأزرار: أساسي أخضر غامق، ثانوي كريمي ---------- */
-.btn-primary,.btn-quick,.addrow,.area-save,.work-btn.on,.rep-btn.primary,
-.impbox-acts .rep-btn.primary,.btn-danger,.area-shift-b.on{
+.btn-primary,.btn-quick,.addrow,.work-btn.on,.rep-btn.primary,
+.impbox-acts .rep-btn.primary,.btn-danger,.area-sb.on{
   background:linear-gradient(160deg,#1C4A34,#0E2E24)!important;
   color:var(--v2-cream)!important;
   border:1px solid rgba(199,154,62,.45)!important;
@@ -2589,3 +2589,10 @@ body.dark .rot-next{background:#2a2417;border-color:#5a4a22;color:#e0c07a}
 .dt-sub2{display:block;margin-top:3px;font-size:10.5px;font-weight:700;color:#7A7A6A;line-height:1.35}
 .dt-i.zero .dt-sub2{opacity:.65}
 .ds-h{margin:10px 0 6px;font-size:13px;font-weight:900;color:#1B2A24;display:flex;align-items:center;gap:6px}
+
+/* صف حفظ/إلغاء: زرارين جنب بعض بنفس العرض والارتفاع */
+.area-save{display:flex;align-items:stretch;gap:8px;margin-top:10px}
+.area-save .area-save-b{flex:1 1 0;min-width:0;padding:11px 14px;font-size:13.5px;border-radius:14px}
+.area-save .area-cancel{flex:1 1 0;min-width:0;padding:11px 14px;font-size:13.5px;border-radius:14px;
+  background:var(--v2-surface)!important;border:1px solid var(--v2-hair)!important;color:var(--green2)!important;
+  text-decoration:none;font-weight:800;box-shadow:var(--v2-shadow-sm)!important}
