@@ -2569,3 +2569,20 @@ body.dark .rot-next{background:#2a2417;border-color:#5a4a22;color:#e0c07a}
 .card-co-k{display:block;font-size:11px;font-weight:700;color:#8A7A5C;margin-bottom:2px}
 .card-co-n{font-size:15px;font-weight:900;line-height:1.4;color:#1B2A24;overflow-wrap:anywhere}
 .card-co-n.card-co-empty{font-weight:700;color:#9A8B6D}
+.nba-bar{margin:6px 0 10px;padding:9px 11px;border-radius:12px;background:#FFF8E9;border:1px solid #E9DCC0}
+.nba-bar-t{font-size:12px;font-weight:700;color:#8A7A5C;line-height:1.5}
+.nba-bar-b{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-top:7px}
+.nba-bar-n{font-size:12.5px;font-weight:900;color:#1B2A24}
+.nba-log{display:flex;flex-direction:column;gap:8px}
+.nba-day{border:1px solid #E9DCC0;border-radius:12px;background:#FFFDF6;overflow:hidden}
+.nba-day-h{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:10px 11px;font:inherit;text-align:right;color:#1B2A24}
+.nba-day-d{flex:1;font-size:13px;font-weight:800}
+.nba-day-n{font-size:11.5px;color:#8A7A5C;font-weight:700}
+.nba-day-a{font-size:14px;color:#8A7A5C;transform:rotate(0deg)}
+.nba-day-a.on{transform:rotate(-90deg)}
+.nba-day-b{border-top:1px dashed #E9DCC0;padding:6px 8px;display:flex;flex-direction:column;gap:6px}
+.nba-row{display:flex;align-items:center;gap:7px;width:100%;background:#FFFDF6;border:1px solid #F2E7CE;border-radius:10px;padding:7px 9px;font:inherit;text-align:right}
+.nba-row-co{flex:1;font-size:12.5px;font-weight:800;color:#1B2A24;overflow-wrap:anywhere}
+.nba-row-r{font-size:11.5px;color:#7A7A6A}
+.pl-acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.pl-acts .rep-btn{flex:1}
