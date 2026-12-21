@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 16:05:48 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 16:08:38 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -3557,7 +3557,7 @@
     S.nbaRolledOn = today;
     return storeSave().then(function () {
       if (!silent) {
-        S.notice = 'قايمة NBA اترحلت لوحدها — ' + cardCount(moved) + ' كارت مفتوح كمّل معاك لليوم الجديد.';
+        S.notice = 'قايمة NBA اترحلت لوحدها — ' + arDigits(cardCount(moved)) + ' كارت مفتوح كمّل معاك لليوم الجديد.';
         render();
       }
       return moved.length;
@@ -3595,7 +3595,7 @@
       '<div class="nba-bar-t">قايمة NBA بترحّل لوحدها كل يوم ١٢ بالليل — المفتوح بيكمّل معاك، والمقفول بيتسجل بتاريخه.</div>' +
       '<div class="nba-bar-b">' +
         '<span class="nba-bar-n">' + esc(arDigits(n) + ' في القايمة') + '</span>' +
-        (days.length ? '<button class="mini-edit" data-act="nba-log" type="button">سجل الأيام (' + days.length + ')</button>' : '') +
+        (days.length ? '<button class="mini-edit" data-act="nba-log" type="button">سجل الأيام (' + arDigits(days.length) + ')</button>' : '') +
       '</div>' +
     '</div>';
   }
