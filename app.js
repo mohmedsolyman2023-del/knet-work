@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 21:29:14 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 21:30:38 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -125,7 +125,7 @@
   /* ---------- helpers ---------- */
 
   function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return latinDigits(s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
@@ -197,8 +197,16 @@
     if (n <= 10) return arDigits(n) + ' كروت';
     return arDigits(n) + ' كارت';
   }
+  // أرقام لاتينية في كل التطبيق (الاسم قديم وبيستخدم في كل مكان)
   function arDigits(n) {
-    return String(n == null ? 0 : n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; });
+    return String(n == null ? 0 : n);
+  }
+
+  // أي رقم عربي-هندي جاي من نص محفوظ (ملاحظات/لوج) بيتحول لاتيني وقت العرض
+  function latinDigits(s) {
+    return String(s == null ? '' : s)
+      .replace(/[٠-٩]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[۰-۹]/g, function (d) { return String(d.charCodeAt(0) - 0x06f0); });
   }
 
   // 2027-01-03 -> 3 يناير 2027
@@ -2433,7 +2441,7 @@
       toast(S.bioMsg); render(); return;
     }
     render();   // يبان «بيحاول…» تحت الزرار
-    // الإعدادات الأساسية: rp.id = الدومين بالظبط، challenge عشوائي، ES256 + RS256، ٦٠ ثانية
+    // الإعدادات الأساسية: rp.id = الدومين بالظبط، challenge عشوائي، ES256 + RS256، 60 ثانية
     var mk = function (uv, resident) {
       return {
         challenge: randBytes(32),
@@ -3654,7 +3662,7 @@
     var days = nbaLogDays();
     var n = (S.items || []).filter(isNba).length;
     return '<div class="nba-bar">' +
-      '<div class="nba-bar-t">قايمة NBA بترحّل لوحدها كل يوم ١٢ بالليل — المفتوح بيكمّل معاك، والمقفول بيتسجل بتاريخه.</div>' +
+      '<div class="nba-bar-t">قايمة NBA بترحّل لوحدها كل يوم 12 بالليل — المفتوح بيكمّل معاك، والمقفول بيتسجل بتاريخه.</div>' +
       '<div class="nba-bar-b">' +
         '<span class="nba-bar-n">' + esc(arDigits(n) + ' في القايمة') + '</span>' +
         (days.length ? '<button class="mini-edit" data-act="nba-log" type="button">سجل الأيام (' + arDigits(days.length) + ')</button>' : '') +
@@ -3671,7 +3679,7 @@
         '<div class="nums-meta">كل يوم قايمة NBA بتاعته محفوظة هنا — تقدر ترجع لأي يوم.</div>' +
         '<div class="sheet-b nums-b">';
     if (!days.length) {
-      h += '<div class="nums-empty">مفيش أيام في السجل لسه — السجل بيبدأ من أول ترحيل ١٢ بالليل.</div>';
+      h += '<div class="nums-empty">مفيش أيام في السجل لسه — السجل بيبدأ من أول ترحيل 12 بالليل.</div>';
     } else {
       h += '<div class="nba-log">' + days.map(function (d) {
         var list = S.nbaLog[d] || [];
@@ -7519,6 +7527,8 @@
       if (st === 'done' || Number(it.convertedAt)) { done.push(it); return; }
       left.push(it);
     });
+    // ليستة «الكل» بتتبني من الدلاء نفسها: كل كارت في دلو واحد بالظبط، ومجموع الدلاء = الكل
+    all = done.concat(left, canc, trans);
     return { done: done, left: left, cancel: canc, transfer: trans, all: all };
   }
 
