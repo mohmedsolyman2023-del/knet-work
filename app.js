@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 21:10:45 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 21:12:50 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2952,9 +2952,7 @@
     var tot = function (p) { return p ? (p.allN || 0) : 0; };
     if (tabKey === 'transfer') return (partOf('transfer') || {}).n || 0;
     if (tabKey === 'cancel') return (partOf('cancel') || {}).n || 0;
-    if (tabKey === 'all') {
-      return ['new', 'volt', 'approve', 'remove'].reduce(function (a, k) { return a + tot(partOf(k)); }, 0);
-    }
+    if (tabKey === 'all') return dsp.grand || 0;   // نفس رقم الإجمالي في الملخص
     if (tabKey === 'new' || tabKey === 'volt' || tabKey === 'approve' || tabKey === 'remove') return tot(partOf(tabKey));
     var seen = {}, n2 = 0;
     tabItems(tabKey).forEach(function (it) {
@@ -7577,6 +7575,8 @@
     var leftN = sumOf(function (p2) { return p2.leftN; });
     return {
       parts: parts, total: total, typesTotal: total,
+      // الإجمالي = كل اللي اتسجل النهاردة: الأنواع + التحويل + الكنسل + الترحيل
+      grand: total + cancN + transN + L.defer.length,
       done: doneN, left: leftN, cancelN: cancN, transferN: transN,
       newDev: newDev, devTotal: devTotal,
       coTotal: Object.keys(coAll).length, coAll: Object.keys(coAll).length,
@@ -7615,7 +7615,7 @@
     var parts = dsp.parts;
     var typeParts = parts.filter(function (p) { return !p.status; });
     // الإجمالي = كل اللي اتسجل النهاردة: الأنواع + التحويل + الكنسل + الترحيل
-    var grandN = parts.reduce(function (a, p3) { return a + (p3.n || 0); }, 0);
+    var grandN = dsp.grand || 0;
     var comp = parts.filter(function (p) { return p.n; }).map(function (p) {
       return arDigits(p.n) + ' ' + (p.key === 'new' ? 'تراكيب' : p.label);
     }).join(' \u00b7 ');
