@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 19:01:28 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 19:40:20 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -1073,6 +1073,7 @@
       areaDays: S.areaDays || {},
       nbaLog: S.nbaLog || {},
       nbaRolledOn: S.nbaRolledOn || '',
+      nbaLastMove: S.nbaLastMove || null,
       undo: (S.undoStack || []).slice(-10),
       redo: (S.redoStack || []).slice(-10)
     };
@@ -1285,6 +1286,7 @@
     S.nbaLog = (rec && rec.nbaLog && typeof rec.nbaLog === 'object') ? rec.nbaLog : {};
     S.areaDays = (rec && rec.areaDays && typeof rec.areaDays === 'object') ? rec.areaDays : {};
     S.nbaRolledOn = (rec && String(rec.nbaRolledOn || '')) || '';
+    S.nbaLastMove = (rec && rec.nbaLastMove && typeof rec.nbaLastMove === 'object') ? rec.nbaLastMove : null;
     if (S.lock && S.lock.on) {
       S.locked = true;
       // لو الصفحة اتعملها تحديث تلقائي من السيرفس وركر في نفس اللحظة، مانقفلش تاني فورًا
@@ -3613,10 +3615,12 @@
     });
     if (!moved.length) {
       S.nbaRolledOn = today;
+      if (!S.nbaLastMove || String(S.nbaLastMove.date || '') !== today) S.nbaLastMove = { date: today, n: 0 };
       return Promise.resolve(0);
     }
     S.items = next;
     S.nbaRolledOn = today;
+    S.nbaLastMove = { date: today, n: cardCount(moved) };
     return storeSave().then(function () {
       if (!silent) {
         S.notice = 'قايمة NBA اترحلت لوحدها — ' + arDigits(cardCount(moved)) + ' كارت مفتوح كمّل معاك لليوم الجديد.';
@@ -3730,19 +3734,52 @@
     return parts.join(' · ');
   }
 
+  function lateRowsHtml(list, max) {
+    var m = max || 5;
+    var rows = (list || []).slice(0, m).map(function (it) {
+      var ref = String(it.faultNo || it.ref || '');
+      var t0 = termList(it)[0] || '';
+      var kk = kindOf(it);
+      return '<div class="carry-r">' +
+        '<span class="carry-r-co" dir="auto">' + esc(String(it.merchant || '').trim() || 'غير محدد') + '</span>' +
+        '<span class="carry-r-meta" dir="ltr">' + esc([ref, t0].filter(Boolean).join(' · ')) + '</span>' +
+        '<span class="carry-r-k k-' + esc(kk) + '">' + esc(kindLabel(kk)) + '</span>' +
+      '</div>';
+    }).join('');
+    var rest = (list || []).length - m;
+    if (rest > 0) rows += '<div class="carry-more">و' + esc(arDigits(rest)) + ' كمان</div>';
+    return rows ? '<div class="carry-list">' + rows + '</div>' : '';
+  }
+
+  // كام كارت NBA اترحّل لوحده النهاردة (الترحيل التلقائي بتاع ١٢ بالليل)
+  function nbaCarriedTodayN() {
+    var m = S.nbaLastMove;
+    if (!m || String(m.date || '') !== todayISO()) return 0;
+    return Number(m.n) || 0;
+  }
+
   function carryBarHtml() {
     if (S.viewDate && S.viewDate !== todayISO()) return '';
     var late = lateOpenItems(), n = cardCount(late);
-    if (!n) return '';
-    if (String((S.settings || {}).carrySkip || '') === todayISO()) return '';
-    return '<div class="carry">' +
-      '<div class="carry-h"><span class="carry-t">فيه أعمال متأخرة ' + esc(lateDaysText(late)) + '</span></div>' +
-      '<div class="carry-n" dir="auto">' + esc(lateCountText(late)) + '</div>' +
-      '<div class="carry-s">ترحّلهم على النهاردة وتعدّهم من جديد، ولا تسيبهم على يومهم؟</div>' +
-      '<div class="carry-acts">' +
-        '<button class="rep-btn primary" data-act="carry-yes" type="button">ترحيل</button>' +
-        '<button class="rep-btn" data-act="carry-no" type="button">عدم الترحيل</button>' +
-      '</div></div>';
+    var skipped = String((S.settings || {}).carrySkip || '') === todayISO();
+    var nbaN = nbaCarriedTodayN();
+    var showAsk = !!n && !skipped;
+    if (!showAsk && !nbaN) return '';
+    var h = '';
+    if (showAsk) {
+      h += '<div class="carry-h"><span class="carry-t">فيه ' + esc(arDigits(n)) + ' كارت لسه مفتوح ' + esc(lateDaysText(late)) + '</span></div>' +
+        '<div class="carry-n" dir="auto">' + esc(lateCountText(late)) + '</div>' +
+        lateRowsHtml(late, 5) +
+        '<div class="carry-s">تحب أرقّيهم على النهاردة وتعدّهم من جديد؟ اللي خلص أو اتكنسل أو اتحوّل مش هيتلمس.</div>' +
+        '<div class="carry-acts">' +
+          '<button class="rep-btn primary" data-act="carry-yes" type="button">ترحيل لليوم</button>' +
+          '<button class="rep-btn" data-act="carry-no" type="button">مش دلوقتي</button>' +
+        '</div>';
+    }
+    if (nbaN) {
+      h += '<div class="carry-nba">قايمة NBA بترحّل لوحدها ١٢ بالليل — ' + esc(arDigits(nbaN)) + ' كارت كمّل معاك للنهاردة.</div>';
+    }
+    return '<div class="carry' + (showAsk ? '' : ' carry-thin') + '">' + h + '</div>';
   }
 
   function carryQuietHtml() {
@@ -3750,7 +3787,7 @@
     var late = lateOpenItems(), n = cardCount(late);
     if (!n) return '';
     if (String((S.settings || {}).carrySkip || '') !== todayISO()) return '';
-    return '<button class="carry-quiet" data-act="carry-yes" type="button">فيه أعمال متأخرة ' + esc(lateDaysText(late)) + ': ' + esc(lateCountText(late)) + ' — ترحّلهم</button>';
+    return '<button class="carry-quiet" data-act="carry-open" type="button">مؤجل ' + esc(lateDaysText(late)) + ' (' + esc(arDigits(n)) + ') — ' + esc(lateCountText(late)) + ' · اعرضهم</button>';
   }
 
   function carryLate() {
@@ -3760,10 +3797,12 @@
     late.forEach(function (it) { ids[it.id] = 1; });
     var next = S.items.map(function (it) {
       if (!ids[it.id]) return it;
+      var from = String(it.carriedFrom || it.date || '');
       return Object.assign({}, it, {
         date: today,
-        carriedFrom: String(it.carriedFrom || it.date || ''),
-        carriedAt: Date.now()
+        carriedFrom: from,
+        carriedAt: Date.now(),
+        logs: logList(it).concat([{ id: uid(), at: Date.now(), text: 'اترحّل من ' + fmtDayShort(from) }])
       });
     });
     return commit(next).then(function () {
@@ -11012,6 +11051,7 @@
     if (act === 'merge-yes') { doMergeDay(S.mergeAsk && S.mergeAsk.iso); return; }
     if (act === 'carry-yes') { carryLate(); return; }
     if (act === 'carry-no') { skipCarry(); return; }
+    if (act === 'carry-open') { S.settings = S.settings || {}; S.settings.carrySkip = ''; storeSave().catch(function () {}); render(); return; }
     if (act === 'merge-undo') { undoMerge(); return; }
     if (act === 'ia-update' && S.installAppend && !S.installAppend.busy) {
       var stU = S.installAppend;
