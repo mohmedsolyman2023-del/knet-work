@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 21:30:38 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 21:33:25 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -7644,7 +7644,7 @@
       '<div class="daytot-row">' +
         parts.map(function (p) {
           var pDev = (p.key === 'new') ? (p.devs || 0) : 0;
-          var sub = (p.key === 'new' && pDev) ? '<span class="dt-sub">' + arDigits(pDev) + ' \u0623\u062c\u0647\u0632\u0629</span>' : '';
+          var sub = (p.key === 'new' && pDev) ? '<span class="dt-sub">' + esc(devWord(pDev)) + '</span>' : '';
           var line = '';
           if (p.status) {
             var stLbl = p.key === 'cancel' ? 'اتكنسل' : (p.key === 'defer' ? 'اترحّل' : 'اتحوّل');
