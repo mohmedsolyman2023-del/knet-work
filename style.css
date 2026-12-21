@@ -2675,3 +2675,6 @@ body.dark .dleft-t,body.dark .dleft-n{color:#d8c48d}
 body.dark .dleft-i{background:#131a17;border-color:#2a3a33;color:#e8e3d4}
 body.dark .dleft-i b{color:#d8c48d}
 body.dark .dleft-empty{color:#9aa89f}
+/* شيب البنك على الكارت */
+.stchip.s-bnk{background:#EEF3F8;border-color:#C9D9E6;color:#1F4B6B;font-weight:900;letter-spacing:.2px}
+body.dark .stchip.s-bnk{background:#16222b;border-color:#27404f;color:#bcd7e8}
