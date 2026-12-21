@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 18:38:33 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 19:01:28 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -8569,19 +8569,23 @@
       h += '<div class="due-note">مهلة التركيب: ' + esc(dueNote(it)) +
         (voltRunning(it) ? ' · ' + esc(cdText(it)) : '') + '</div>';
     }
+    // القيمة اللي بتتعرض = اللي في المسودة لو فيه تعديل مش متحفظ، وإلا المحفوظ
+    var dr0 = S.draft[it.id] || {};
+    var showNba = (dr0.needsBank !== undefined) ? !!dr0.needsBank : isNba(it);
+    var showTr = (dr0.transfer !== undefined) ? !!dr0.transfer : !!v.transfer;
     if (kindOf(it) !== 'new') {
-      h += '<label class="chk"><input type="checkbox" data-draft-bank="' + esc(it.id) + '"' + (isNba(it) ? ' checked' : '') + '>' +
+      h += '<label class="chk"><input type="checkbox" data-draft-bank="' + esc(it.id) + '"' + (showNba ? ' checked' : '') + '>' +
         '<span>NBA <span class="chk-s">Need Bank Approval</span></span></label>';
     }
-    h += '<label class="chk chk-tr"><input type="checkbox" data-draft-transfer="' + esc(it.id) + '"' + (v.transfer ? ' checked' : '') + '>' +
+    h += '<label class="chk chk-tr"><input type="checkbox" data-draft-transfer="' + esc(it.id) + '"' + (showTr ? ' checked' : '') + '>' +
       '<span>تحويل <span class="chk-s">اتحولت لمنطقة أو مهندس تاني</span></span></label>' +
-      (v.transfer ? (S.trAsk === it.id
+      (showTr ? (S.trAsk === it.id
         ? '<div class="tr-ask">هيشيل الوجهة ويرجّع الكارت ' + esc(kindLabel(kindOf(it))) + '. الإنجاز ووقت الإنجاز هيفضلوا زي ما هما.' +
           '<div class="tr-ask-b"><button class="mini-edit tr-yes" data-act="tr-undo-ok" data-id="' + esc(it.id) + '" type="button">متأكد، ارجعه</button>' +
           '<button class="mini-edit" data-act="tr-undo-no" type="button">إلغاء</button></div></div>'
         : '<button class="mini-edit tr-undo" data-act="tr-undo-ask" data-id="' + esc(it.id) + '" type="button">تراجع عن التحويل</button>') : '') +
-      (v.transfer ? '<label class="fld tr-to"><span>محوّلة إلى</span>' +
-        '<input class="in" data-draft-transferto="' + esc(it.id) + '" value="' + esc(v.transferTo || '') + '" placeholder="اسم المنطقة أو المهندس (اختياري)" dir="auto"></label>' : '');
+      (showTr ? '<label class="fld tr-to"><span>محوّلة إلى</span>' +
+        '<input class="in" data-draft-transferto="' + esc(it.id) + '" value="' + esc((dr0.transferTo !== undefined ? dr0.transferTo : v.transferTo) || '') + '" placeholder="اسم المنطقة أو المهندس (اختياري)" dir="auto"></label>' : '');
     if (dirty) {
       h += '<div class="savebar inline"><button class="btn-primary sm" data-act="save-draft" data-id="' + esc(it.id) + '" type="button">حفظ التغييرات</button>' +
         '<span class="save-hint">فيه تغييرات مش متحفظة</span></div>';
