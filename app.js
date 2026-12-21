@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 19:43:13 · نسخة محلية';
+  var BUILD = 'build 2026-12-21 19:45:27 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -3804,7 +3804,7 @@
       });
     });
     return commit(next).then(function () {
-      S.notice = 'اترحّل ' + cardCount(late) + ' كارت على النهاردة.';
+      S.notice = 'اترحّل ' + arDigits(cardCount(late)) + ' كارت على النهاردة.';
       render();
     }).catch(function () {});
   }
