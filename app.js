@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-22 19:05:17 · نسخة محلية';
+  var BUILD = 'build 2026-12-22 19:08:13 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2786,6 +2786,7 @@
         (window.__bip ? '<button class="btn-rep" data-act="install-app" type="button">تثبيت التطبيق</button>' : '') +
         '<button class="btn-rep" data-act="day-open" type="button">تقرير اليوم</button>' +
         '<button class="btn-rep" data-act="month-open" type="button">تقرير الشهر</button>' +
+        '<button class="btn-rep" data-act="wstats" type="button">الإحصائيات</button>' +
       '</div>' +
     '</div>';
   }
@@ -10583,7 +10584,10 @@
     if (act === 'wsum-hide') { S.weekly = null; render(); return; }
     if (act === 'wsum-close') { S.wsum = null; render(); return; }
     if (act === 'wsum-img') { shareWeekImage(S.wsum || weekStartOf(isoDateKwt(Date.now()))); return; }
-    if (act === 'wsum-copy') {
+
+    if (act === 'wsum-prev') { S.wsum = isoAddDays(S.wsum || weekStartOf(isoDateKwt(Date.now())), -7); render(); return; }
+    if (act === 'wsum-next') { S.wsum = isoAddDays(S.wsum || weekStartOf(isoDateKwt(Date.now())), 7); render(); return; }
+    if (act === 'wstats') { S.wsum = weekStartOf(isoDateKwt(Date.now())); S.weekly = null; render(); return; }    if (act === 'wsum-copy') {
       var wtxt = weeklyText(S.wsum || weekStartOf(isoDateKwt(Date.now())));
       var wdone = function () { toast('الملخص اتنسخ'); };
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -11756,7 +11760,7 @@
     var iso = isoDateKwt(Date.now());
     var ws = weekStartOf(iso);
     var thu = isoAddDays(ws, 4);
-    var due = (iso > thu) || (iso === thu && kwHourNow() >= 22);
+    var due = (iso > thu) || (iso === thu && kwHourNow() >= 21);
     if (!due) return null;
     var last = '';
     try { last = localStorage.getItem(WSUM_KEY) || ''; } catch (e) {}
@@ -11848,6 +11852,88 @@
     render();
   }
 
+  // إحصائيات الأسبوع: اللي خلص فعلاً + بالبنك + بالمنطقة + متوسط الوقت + أبطأ الشركات + مقارنة
+  function weekDoneStats(ws) {
+    var inWeek = {}, byType = { new: 0, volt: 0, approve: 0, remove: 0 }, byBank = {}, byArea = {};
+    var n = 0, sumH = 0, gapsN = 0, slow = [];
+    for (var i = 0; i < 5; i++) inWeek[isoAddDays(ws, i)] = 1;
+    (S.items || []).forEach(function (it) {
+      if (!it) return;
+      if (it.transfer || (it.state || '') === 'cancel') return;
+      var isDone = (it.state || '') === 'done' || Number(it.convertedAt) || isTempDone(it);
+      if (!isDone) return;
+      var day = String(achDayOf(it) || it.date || '');
+      if (!inWeek[day]) return;
+      n++;
+      var k = kindOf(it);
+      if (byType[k] != null) byType[k]++;
+      var bk = bankShort(it.bank) || 'بدون بنك';
+      byBank[bk] = (byBank[bk] || 0) + 1;
+      var ak = areaOf(day) || '';
+      var al = '';
+      AREAS.forEach(function (a) { if (a.key === ak) al = a.label; });
+      al = al || 'غير محدد';
+      byArea[al] = (byArea[al] || 0) + 1;
+      var t0 = Number(it.arrivedAt) || Number(it.createdAt) || 0;
+      var t1 = achAtOf(it) || doneAtOf(it) || 0;
+      if (t0 && t1 && t1 > t0) {
+        var h = (t1 - t0) / 3600000;
+        sumH += h; gapsN++;
+        slow.push({ name: dispName(it) || String(it.merchant || ''), h: h });
+      }
+    });
+    var pairs = function (o) {
+      return Object.keys(o).map(function (k2) { return { k: k2, n: o[k2] }; })
+        .sort(function (a, b) { return b.n - a.n || String(a.k).localeCompare(String(b.k)); });
+    };
+    slow.sort(function (a, b) { return b.h - a.h; });
+    return {
+      ws: ws, n: n, byType: byType, byBank: pairs(byBank), byArea: pairs(byArea),
+      avgH: gapsN ? (sumH / gapsN) : 0, gapsN: gapsN, slow: slow.slice(0, 5)
+    };
+  }
+
+  function hoursShort(h) {
+    if (!h) return '0';
+    if (h < 1) return String(Math.round(h * 60)) + ' دقيقة';
+    if (h < 48) return String(Math.round(h * 10) / 10) + ' ساعة';
+    return String(Math.round(h / 24)) + ' يوم';
+  }
+
+  function weekCompareHtml(ws) {
+    var cur = weekDoneStats(ws), prev = weekDoneStats(isoAddDays(ws, -7));
+    var dN = cur.n - prev.n;
+    var dH = Math.round(((cur.avgH || 0) - (prev.avgH || 0)) * 10) / 10;
+    var sign = function (v) { return v > 0 ? '+' + v : String(v); };
+    return '<div class="wcmp">' +
+      '<span class="wcmp-i">' + sign(dN) + ' كارت عن الأسبوع اللي فات</span>' +
+      (cur.gapsN && prev.gapsN ? '<span class="wcmp-i">' + sign(dH) + ' ساعة في المتوسط</span>' : '') +
+    '</div>';
+  }
+
+  function weekStatsHtml(ws) {
+    var d = weekDoneStats(ws);
+    if (!d.n) return '<div class="mrep-empty">مفيش كروت خلصت الأسبوع ده</div>';
+    var rows = function (title, arr) {
+      if (!arr.length) return '';
+      return '<div class="wk-cos"><div class="wk-cos-h">' + esc(title) + '</div>' +
+        arr.slice(0, 6).map(function (x) {
+          return '<div class="wk-co wk-co-full"><span class="wk-co-n">' + esc(x.k) + '</span><span class="wk-co-d">' + x.n + ' كارت</span></div>';
+        }).join('') + '</div>';
+    };
+    return '<div class="mrep-tot">خلص الأسبوع: <b>' + d.n + '</b> كارت</div>' +
+      '<div class="wk-grid">' + KINDS.map(function (k) {
+        return '<span class="wk-i"><b>' + (d.byType[k.key] || 0) + '</b>' + esc(k.short || k.label) + '<i>كارت خلص</i></span>';
+      }).join('') + '</div>' +
+      (d.gapsN ? '<div class="mrep-line">متوسط الوقت من التسجيل للإنجاز: <b>' + esc(hoursShort(d.avgH)) + '</b></div>' : '') +
+      rows('بالبنك', d.byBank) + rows('بالمنطقة', d.byArea) +
+      (d.slow.length ? '<div class="wk-cos"><div class="wk-cos-h">أبطأ شركات</div>' + d.slow.map(function (x) {
+        return '<div class="wk-co wk-co-full"><span class="wk-co-n">' + esc(String(x.name || '').trim() || 'بدون اسم') + '</span>' +
+          '<span class="wk-co-d">' + esc(hoursShort(x.h)) + '</span></div>';
+      }).join('') + '</div>' : '') +
+      weekCompareHtml(ws);
+  }
+
   function viewWeekly(ws) {
     var st = weeklyStats(ws);
     var empty = !st.jobs && !st.work;
@@ -11871,6 +11957,10 @@
         '<div class="mrep-t">ملخص الأسبوع</div>' +
       '</div>' +
       '<div class="mrep-month">' + esc(fmtDay(ws)) + ' — ' + esc(fmtDay(isoAddDays(ws, 4))) + '</div>' +
+      '<div class="wk-nav">' +
+        '<button class="rep-btn sm" data-act="wsum-prev" type="button">‹ الأسبوع اللي فات</button>' +
+        '<button class="rep-btn sm" data-act="wsum-next" type="button">الأسبوع اللي جاي ›</button>' +
+      '</div>' +
       (empty ? '<div class="mrep-empty">مفيش شغل متسجل الأسبوع ده</div>' :
         '<div class="wk-grid">' + cell('تراكيب', st.by.new, st.devs.new) + cell('فولت', st.by.volt, st.devs.volt) +
           cell('أبروف', st.by.approve, st.devs.approve) + cell('ريموفال', st.by.remove, st.devs.remove) + '</div>' +
@@ -11879,6 +11969,7 @@
         '<div class="wk-cos"><div class="wk-cos-h">كل يوم</div>' + dayRows + '</div>' +
         (cosRows ? '<div class="wk-cos"><div class="wk-cos-h">أكتر الشركات</div>' + cosRows + '</div>' : '')) +
       '<div class="mrep-acts">' +
+      weekStatsHtml(ws) +
         '<button class="rep-btn primary" data-act="wsum-img" type="button">مشاركة كصورة</button>' +
         '<button class="rep-btn" data-act="wsum-copy" type="button">نسخ الملخص</button>' +
       '</div>' +
