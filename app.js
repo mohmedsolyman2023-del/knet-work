@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-22 04:22:35 · نسخة محلية';
+  var BUILD = 'build 2026-12-22 04:25:22 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -4636,14 +4636,14 @@
       x.textAlign = 'right'; x.font = '700 23px ' + F; x.fillStyle = '#6b6a5e';
       var line = 'تم إنجاز ' + (p.doneN || 0) + ' · متبقي ' + (p.leftN || 0) + ' · اتكنسل ' + (p.cancelN || 0) + ' · اتحول ' + (p.transferN || 0);
       x.fillText(line, W - 90, y + 82);
-      if (p.key === 'new' && p.devs) { x.fillStyle = '#8a6416'; x.fillText(p.devs + ' أجهزة', W - 90, y + 106); }
+      if (p.key === 'new' && p.devs) { x.fillStyle = '#8a6416'; x.fillText(devWord(p.devs), W - 90, y + 106); }
       y += rowH;
     });
     // كنسل / تحويل / ترحيل
     y += 6;
     x.textAlign = 'right'; x.font = '800 26px ' + F; x.fillStyle = '#6b4f16';
     x.fillText(stats.map(function (p) { return p.label + ' ' + (p.n || 0); }).join('   ·   '), W - 90, y + 30);
-    y += 96;
+    y += 72;
     // ليستة حمراء: متبقي + مرحّل
     var drawList = function (title, arr, color) {
       if (!arr.length) return;
@@ -4659,7 +4659,12 @@
     };
     drawList('متبقي (' + (dsp.left || 0) + ')', leftList, '#b3261e');
     drawList('مرحّل', deferList, '#b3261e');
-    drawList('محتاجة ملاحظة', noNote, '#8a6416');
+    var noNoteN = (dsp.lists.open || []).filter(function (it) { return !logList(it).length; }).length;
+    if (noNoteN) {
+      x.textAlign = 'right'; x.font = '800 24px ' + F; x.fillStyle = '#8a6416';
+      x.fillText('محتاجة ملاحظة: ' + noNoteN + ' كارت', W - 90, y + 26);
+      y += 40;
+    }
     // الفوتر
     x.textAlign = 'center'; x.fillStyle = '#0f3d2e'; x.font = '900 40px ' + F;
     x.fillText('KNET', W / 2, H - 78);
