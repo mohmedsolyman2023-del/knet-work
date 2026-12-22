@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-22 19:08:13 · نسخة محلية';
+  var BUILD = 'build 2026-12-22 19:12:18 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -11921,7 +11921,7 @@
           return '<div class="wk-co wk-co-full"><span class="wk-co-n">' + esc(x.k) + '</span><span class="wk-co-d">' + x.n + ' كارت</span></div>';
         }).join('') + '</div>';
     };
-    return '<div class="mrep-tot">خلص الأسبوع: <b>' + d.n + '</b> كارت</div>' +
+    return '<div class="wk-stats"><div class="mrep-tot">خلص الأسبوع: <b>' + d.n + '</b> كارت</div>' +
       '<div class="wk-grid">' + KINDS.map(function (k) {
         return '<span class="wk-i"><b>' + (d.byType[k.key] || 0) + '</b>' + esc(k.short || k.label) + '<i>كارت خلص</i></span>';
       }).join('') + '</div>' +
@@ -11931,7 +11931,7 @@
         return '<div class="wk-co wk-co-full"><span class="wk-co-n">' + esc(String(x.name || '').trim() || 'بدون اسم') + '</span>' +
           '<span class="wk-co-d">' + esc(hoursShort(x.h)) + '</span></div>';
       }).join('') + '</div>' : '') +
-      weekCompareHtml(ws);
+      weekCompareHtml(ws) + '</div>';
   }
 
   function viewWeekly(ws) {
