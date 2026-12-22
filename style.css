@@ -2713,3 +2713,4 @@ body.dark .rem22-n{color:#dfd4ee}
 .wk-nav .rep-btn{flex:1;padding:8px 10px;font-size:12.5px}
 .wcmp{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .wcmp-i{font-size:12px;font-weight:800;color:#1C4A34;background:#F1F7F3;border:1px solid #D9E6DF;border-radius:999px;padding:5px 11px}
+.wk-stats{display:block;width:100%;flex:1 0 100%}
