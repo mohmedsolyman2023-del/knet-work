@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-22 04:27:15 · نسخة محلية';
+  var BUILD = 'build 2026-12-22 19:05:17 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2953,25 +2953,37 @@
   }
 
   // عدّاد التاب = نفس رقم بلوك ملخص اليوم بالظبط (مصدر واحد: daySummaryParts)
+  // عدّاد الشريط = الكروت اللي لسه ما خلصتش بس (اللي خلص/اتكنسل/اتحول مش بيتحسبوا)
+  function remainTransferN() {
+    return (S.items || []).filter(function (it) {
+      return it && it.transfer && (it.state || '') !== 'done' && (it.state || '') !== 'cancel';
+    }).length;
+  }
+
+  function remainNbaN() {
+    return (S.items || []).filter(function (it) {
+      return it && isNba(it) && (it.state || '') !== 'done' && (it.state || '') !== 'cancel';
+    }).length;
+  }
+
   function openCountFor(tabKey) {
     if (tabKey === 'defer') return deferredList().length;
+    if (tabKey === 'cancel') {
+      var dsp0 = daySummaryParts(selDay());
+      var cp = (dsp0.parts || []).filter(function (x) { return x.key === 'cancel'; })[0];
+      return (cp && cp.n) || 0;
+    }
+    if (tabKey === 'transfer') return remainTransferN();
+    if (tabKey === 'bank') return remainNbaN();
     var dsp = daySummaryParts(selDay());
-    var partOf = function (k) {
-      return (dsp.parts || []).filter(function (x) { return x.key === k; })[0] || null;
+    var leftOf = function (k) {
+      var p2 = (dsp.parts || []).filter(function (x) { return x.key === k; })[0];
+      return (p2 && p2.leftN) || 0;
     };
-    var tot = function (p) { return p ? (p.allN || 0) : 0; };
-    if (tabKey === 'transfer') return (partOf('transfer') || {}).n || 0;
-    if (tabKey === 'cancel') return (partOf('cancel') || {}).n || 0;
-    if (tabKey === 'all') return dsp.grand || 0;   // نفس رقم الإجمالي في الملخص
-    if (tabKey === 'new' || tabKey === 'volt' || tabKey === 'approve' || tabKey === 'remove') return tot(partOf(tabKey));
-    var seen = {}, n2 = 0;
-    tabItems(tabKey).forEach(function (it) {
-      var rk = cardRefKey(it);
-      if (seen[rk]) return;
-      seen[rk] = 1;
-      n2++;
-    });
-    return n2;
+    if (tabKey === 'all') {
+      return ['new', 'volt', 'approve', 'remove'].reduce(function (a, k) { return a + leftOf(k); }, 0) + remainTransferN();
+    }
+    return leftOf(tabKey);
   }
 
   function bulkCount() {
@@ -3002,7 +3014,7 @@
     return '<nav class="tabbar">' +
       tabs.map(function (t) {
         var n = openCountFor(t.key);
-        var badge = n ? '<span class="tab-n">' + n + '</span>' : '';
+        var badge = '<span class="tab-n' + (n ? '' : ' zero') + '">' + n + '</span>';
         var alert = (t.key === 'defer' && waitingReplyList().length) ? ' tab-alert' : '';
         // «تحويل» مش نوع مستقل: بيفتح شيت بالكروت اللي اتحوّلت بدل تاب فاضي
         if (t.key === 'transfer') {
