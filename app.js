@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-21 21:33:25 · نسخة محلية';
+  var BUILD = 'build 2026-12-22 04:20:47 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2821,6 +2821,8 @@
 
     // شريط الترحيل أول حاجة في صفحة اليوم
     if (!S.q && !S.dayRep && !S.month && !S.report && !S.importOpen && !S.quickOpen && !S.restore) out += carryBarHtml() + carryQuietHtml();
+    if (!S.q && !S.dayRep && !S.month && !S.report && !S.importOpen && !S.quickOpen && !S.restore) out += autobkBar();
+    if (!S.q && !S.dayRep && !S.month && !S.report && !S.importOpen && !S.quickOpen && !S.restore) out += rem22Bar();
 
     if (S.restore) {
       out += '<div class="imp">' +
@@ -7322,20 +7324,171 @@
     };
   }
 
-  // نسخة يومية بتتحفظ على الجهاز نفسه (مش بتنزل ملف ومش بتبعت حاجة لوحدها)
+  // نسخ يومية بتتحفظ على الجهاز نفسه: واحدة كل يوم، آخر ٧ أيام، وبتتحدّث لو عدّى عليها ٤ ساعات
+  var AUTOBK_KEEP = 7;
+  var AUTOBK_REFRESH_MS = 4 * 3600000;
+  var AUTOBK_STALE_MS = 48 * 3600000;
+
+  function autobkNorm(rec) {
+    if (!rec) return [];
+    if (Array.isArray(rec.list)) return rec.list.filter(function (x) { return x && x.json && x.date; });
+    if (rec.json && rec.date) return [{ date: rec.date, at: Number(rec.at) || 0, json: rec.json, size: rec.size || 0, stamp: rec.stamp || '' }];
+    return [];
+  }
+
+  function autobkStamp() {
+    var n = 0, mx = 0;
+    (S.items || []).forEach(function (x) {
+      n++;
+      var t = Number(x.updatedAt) || Number(x.createdAt) || 0;
+      if (t > mx) mx = t;
+    });
+    return n + '|' + mx;
+  }
+
   function checkAutoBackup() {
     if (DEMO) return;
     if (!S.items || !S.items.length) return;
     var iso = todayISO();
-    var last = '';
-    try { last = localStorage.getItem(AUTOBK_KEY) || ''; } catch (e) {}
-    if (last === iso && S.autobk && S.autobk.date === iso) return;
-    var json = JSON.stringify(backupPayloadNow());
-    S.autobk = { date: iso, at: Date.now(), size: json.length };
-    S.autobkJson = json; S.autobkDate = iso;   // جاهزة للضغط من غير أي انتظار
-    try { localStorage.setItem(AUTOBK_KEY, iso); } catch (e) {}
-    idbSet('autobk', { date: iso, at: S.autobk.at, json: json }).catch(function () {});
+    idbGet('autobk').then(function (rec) {
+      var list = autobkNorm(rec);
+      var todayRec = list.filter(function (x) { return x.date === iso; })[0] || null;
+      var now = Date.now();
+      var stamp = autobkStamp();
+      var need = !todayRec || (now - Number(todayRec.at || 0) > AUTOBK_REFRESH_MS);
+      if (need && todayRec && String(todayRec.stamp || '') === stamp) need = false;
+      if (need) {
+        var json = JSON.stringify(backupPayloadNow());
+        var entry = { date: iso, at: now, json: json, size: json.length, stamp: stamp };
+        list = list.filter(function (x) { return x.date !== iso; }).concat([entry]);
+        list.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+        if (list.length > AUTOBK_KEEP) list = list.slice(list.length - AUTOBK_KEEP);
+        S.autobk = { date: iso, at: now, size: json.length };
+        S.autobkJson = json; S.autobkDate = iso;
+        try { localStorage.setItem(AUTOBK_KEY, iso); } catch (e) {}
+        idbSet('autobk', { list: list }).then(function () { render(); }).catch(function () {});
+      } else if (todayRec) {
+        S.autobk = { date: todayRec.date, at: Number(todayRec.at) || 0, size: todayRec.size || 0 };
+        S.autobkJson = todayRec.json; S.autobkDate = todayRec.date;
+      }
+      S.autobkList = list.map(function (x) { return { date: x.date, at: Number(x.at) || 0, size: x.size || 0 }; });
+      render();
+    }).catch(function () {});
+  }
+
+  // آخر نسخة تلقائية: لو عدّى عليها ٤٨ ساعة بنحذّره
+  function autobkLastAt() {
+    var list = S.autobkList || [];
+    var mx = 0;
+    list.forEach(function (x) { if (Number(x.at) > mx) mx = Number(x.at); });
+    if (!mx && S.autobk && S.autobk.at) mx = Number(S.autobk.at);
+    return mx;
+  }
+
+  function autobkExportNewest() {
+    idbGet('autobk').then(function (rec) {
+      var list = autobkNorm(rec);
+      if (!list.length) { toast('مفيش نسخة محفوظة لسه'); return; }
+      var last = list[list.length - 1];
+      if (downloadBackupJson(last.json, 'knet-backup-' + last.date + '.json')) {
+        toast('نزلت نسخة ' + fmtDayShort(last.date) + ' على الجهاز');
+      } else { toast('مش عارف أنزّل النسخة'); }
+    }).catch(function () { toast('مش عارف أقرا النسخة'); });
+  }
+
+  // ---------- تنبيه ١٠ بالليل: كام كارت لسه مفتوح النهاردة ----------
+  var REM22_KEY = 'installs.rem22.state';
+
+  function rem22State() {
+    try {
+      var raw = localStorage.getItem(REM22_KEY) || '';
+      var o = raw ? JSON.parse(raw) : null;
+      return (o && typeof o === 'object') ? o : {};
+    } catch (e) { return {}; }
+  }
+
+  function rem22Save(o) {
+    try { localStorage.setItem(REM22_KEY, JSON.stringify(o || {})); } catch (e) {}
+    S.rem22 = o || null;
+  }
+
+  function rem22Open() {
+    var iso = todayISO();
+    S.sheet = { mode: 'daysum', k: 'total', day: iso, sec: 'left' };
+    renderSheet();
+  }
+
+  function checkRem22() {
+    if (DEMO) return;
+    var now = Date.now();
+    var iso = isoDateKwt(now);
+    var at22 = parseKwt(iso, '22:00');
+    if (!at22 || now < at22) return;
+    if (!S.items || !S.items.length) return;
+    var st = rem22State();
+    var dsp = daySummaryParts(iso);
+    var n = dsp.left || 0;
+    if (st.date === iso) {
+      if (Number(st.n) !== n) { st.n = n; rem22Save(st); render(); }
+      else S.rem22 = st;
+      return;
+    }
+    var body = n ? (n === 1 ? 'فاضل كارت واحد لسه مفتوح النهاردة' : ('فاضل ' + n + ' كروت لسه مفتوحة النهاردة'))
+                 : 'مفيش حاجة مفتوحة — يومك خلص';
+    var ok = false;
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && notifPref()) {
+      ok = fireNotify('آخر اليوم', body, 'rem22:' + iso);
+    }
+    st = { date: iso, n: n, at: now, sent: !!ok };
+    rem22Save(st);
     render();
+  }
+
+  function rem22Bar() {
+    if (DEMO) return '';
+    var iso = todayISO();
+    var st = S.rem22 || rem22State();
+    if (!st || st.date !== iso) return '';
+    if (st.dismissed) return '';
+    var n = Number(st.n) || 0;
+    var perm = (typeof Notification !== 'undefined') ? Notification.permission : 'unsupported';
+    var h = '<section class="rem22">' +
+      '<div class="rem22-h"><span class="rem22-t">آخر اليوم</span><button class="rem22-x" data-act="rem22-x" type="button" aria-label="إغلاق">\u2715</button></div>' +
+      '<div class="rem22-n">' + esc(String(n)) + '<span>كارت لسه مفتوح النهاردة</span></div>';
+    if (perm === 'default') {
+      h += '<div class="rem22-s">شغّل التنبيهات عشان يجيلك كل يوم 10 بالليل من غير ما تفتح التطبيق.</div>' +
+        '<div class="rem22-b"><button class="rep-btn primary" data-act="rem22-perm" type="button">شغّل التنبيهات</button>' +
+        '<button class="rep-btn" data-act="rem22-open" type="button">افتح المتبقي</button></div>';
+    } else if (perm === 'denied') {
+      h += '<div class="rem22-s">التنبيهات مقفولة من إعدادات المتصفح — هنبعتلك التنبيه هنا في التطبيق.</div>' +
+        '<div class="rem22-b"><button class="rep-btn primary" data-act="rem22-open" type="button">افتح المتبقي</button></div>';
+    } else {
+      h += '<div class="rem22-s">' + (n ? 'دوس تشوف الكروت اللي لسه مفتوحة.' : 'كل حاجة خلصت النهاردة.') + '</div>' +
+        '<div class="rem22-b"><button class="rep-btn primary" data-act="rem22-open" type="button">افتح المتبقي</button></div>';
+    }
+    return h + '</section>';
+  }
+
+  function autobkBar() {
+    if (DEMO) return '';
+    if (!S.items || !S.items.length) return '';
+    var list = S.autobkList || [];
+    var lastAt = autobkLastAt();
+    var stale = lastAt && (Date.now() - lastAt) > AUTOBK_STALE_MS;
+    if (!list.length && !stale) return '';
+    var when = lastAt ? fmtDT(lastAt) : '';
+    var h = '<section class="abk' + (stale ? ' stale' : '') + '">';
+    if (stale) {
+      h += '<div class="abk-t">النسخة التلقائية قديمة</div>' +
+        '<div class="abk-s">آخر نسخة اتحفظت لوحدها كانت ' + esc(when) + ' — عدّى عليها أكتر من 48 ساعة.</div>' +
+        '<div class="abk-b"><button class="rep-btn primary" data-act="bk-auto-now" type="button">احفظ نسخة دلوقتي</button>' +
+        '<button class="rep-btn" data-act="bk-dl" type="button">نزّل آخر نسخة</button></div>';
+    } else {
+      h += '<div class="abk-t">نسخ تلقائية على الجهاز: ' + esc(String(list.length)) + ' أيام</div>' +
+        '<div class="abk-s">آخر نسخة: ' + esc(when) + ' · بتتحفظ لوحدها كل يوم من غير ما تعمل حاجة.</div>' +
+        '<div class="abk-b"><button class="rep-btn" data-act="bk-dl" type="button">نزّل آخر نسخة</button></div>';
+    }
+    return h + '</section>';
   }
 
   // تنزيل ملف النسخة (بيشتغل دايمًا — مش معتمد على share)
@@ -9147,8 +9300,11 @@
       // ترحيل قايمة NBA لوحده لليوم الجديد (بيحصل ١٢ بالليل حتى لو التطبيق كان مقفول)
       nbaAutoCarry(false);
       armNbaMidnight();
+      checkRem22();
+      try { setInterval(checkRem22, 60000); } catch (e) {}
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden) nbaDayTick();
+        if (!document.hidden) checkRem22();
       });
       S.status = 'ready';
       // هل الجهاز/المتصفح بيدعم بصمة؟ (بيتحكم في زرار التفعيل وفي نص شاشة القفل)
@@ -9942,7 +10098,16 @@
     }
     if (act === 'bk-send') { sendAutoBackup(); return; }
     if (act === 'bk-later') { markBkSent(); return; }
-    if (act === 'install-app') {
+    if (act === 'bk-dl') { autobkExportNewest(); return; }
+    if (act === 'bk-auto-now') { checkAutoBackup(); toast('بحفظ نسخة…'); return; }
+
+    if (act === 'rem22-open') { rem22Open(); return; }
+    if (act === 'rem22-x') { var stx = rem22State(); stx.dismissed = 1; rem22Save(stx); render(); return; }
+    if (act === 'rem22-perm') {
+      if (typeof Notification === 'undefined') { toast('NO-NOTIF'); return; }
+      Notification.requestPermission().then(function (pp) { render(); }).catch(function () { render(); });
+      return;
+    }    if (act === 'install-app') {
       var bip = window.__bip;
       if (bip && bip.prompt) { bip.prompt(); window.__bip = null; render(); }
       else toast('التطبيق متثبت أصلاً أو المتصفح مش سامح — من قايمة المتصفح اختار «إضافة للشاشة الرئيسية»');
