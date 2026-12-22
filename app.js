@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-22 04:20:47 · نسخة محلية';
+  var BUILD = 'build 2026-12-22 04:22:35 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -4577,6 +4577,103 @@
     return c;
   }
 
+  // ---------- صورة ملخص اليوم للمشاركة (نفس أرقام الشاشة) ----------
+  function daySumRowText(it) {
+    var co = String(dispName(it) || it.merchant || '').trim() || 'بدون اسم';
+    var ref = String(it.faultNo || it.ref || '').trim();
+    var dev = termList(it)[0] || '';
+    return co + (ref ? ' · ' + ref : '') + (dev ? ' · ' + dev : '');
+  }
+
+  function daySummaryCanvas(iso) {
+    var dsp = daySummaryParts(iso);
+    var types = dsp.parts.filter(function (p) { return !p.status; });
+    var stats = dsp.parts.filter(function (p) { return p.status; });
+    var leftList = (dsp.lists.open || []).slice(0, 8);
+    var deferList = (dsp.lists.defer || []).slice(0, 5);
+    var noNote = (dsp.lists.open || []).filter(function (it) { return !logList(it).length; }).slice(0, 5);
+    var W = 1080;
+    var pad = 40;
+    var rowH = 116;
+    var listH = function (arr) { return arr.length ? (44 + arr.length * 54 + 10) : 0; };
+    var H = 40 + 150 + 190 + types.length * rowH + 96 + listH(leftList) + listH(deferList) + listH(noNote) + 120 + 40;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    var F = '"Noto Kufi Arabic","Noto Sans Arabic","Segoe UI",system-ui,Tahoma,sans-serif';
+    try { x.direction = 'rtl'; } catch (e) {}
+    x.textBaseline = 'alphabetic';
+    x.fillStyle = '#f7efdf'; x.fillRect(0, 0, W, H);
+    rr(x, 24, 24, W - 48, H - 48, 34); x.fillStyle = '#fffdf9'; x.fill();
+    x.strokeStyle = '#d9e4de'; x.lineWidth = 3; x.stroke();
+    var y = 24;
+    // العنوان
+    x.textAlign = 'right'; x.fillStyle = '#0f3d2e'; x.font = '900 46px ' + F;
+    x.fillText('ملخص يوم ' + fmtDayLong(iso), W - 64, y + 74);
+    x.font = '800 24px ' + F; x.fillStyle = '#8a9a92';
+    x.fillText('محمد بيه حسين · ' + fmtDayShort(iso), W - 64, y + 116);
+    y += 150;
+    // الإجمالي
+    rr(x, 56, y, W - 112, 158, 26); x.fillStyle = '#123a2c'; x.fill();
+    x.textAlign = 'right'; x.fillStyle = 'rgba(251,243,223,.85)'; x.font = '900 30px ' + F;
+    x.fillText('الإجمالي', W - 90, y + 52);
+    x.textAlign = 'left'; x.fillStyle = '#fbf3df'; x.font = '900 74px ' + F;
+    x.fillText(String(dsp.grand || 0), 90, y + 100);
+    x.textAlign = 'right'; x.font = '800 24px ' + F; x.fillStyle = 'rgba(251,243,223,.9)';
+    var comp = dsp.parts.filter(function (p) { return p.n; }).map(function (p) {
+      return p.n + ' ' + (p.key === 'new' ? 'تراكيب' : p.label);
+    }).join(' · ');
+    x.fillText(comp || 'مفيش حاجة متسجلة', W - 90, y + 138);
+    y += 190;
+    // صفوف الأنواع
+    types.forEach(function (p) {
+      rr(x, 56, y, W - 112, rowH - 14, 20); x.fillStyle = '#fbfaf5'; x.fill();
+      x.strokeStyle = '#e7ddc6'; x.lineWidth = 2; x.stroke();
+      x.textAlign = 'right'; x.fillStyle = '#0f3d2e'; x.font = '900 34px ' + F;
+      x.fillText(p.label, W - 90, y + 46);
+      x.textAlign = 'left'; x.font = '900 44px ' + F;
+      x.fillText(String(p.allN || 0), 96, y + 52);
+      x.textAlign = 'right'; x.font = '700 23px ' + F; x.fillStyle = '#6b6a5e';
+      var line = 'تم إنجاز ' + (p.doneN || 0) + ' · متبقي ' + (p.leftN || 0) + ' · اتكنسل ' + (p.cancelN || 0) + ' · اتحول ' + (p.transferN || 0);
+      x.fillText(line, W - 90, y + 82);
+      if (p.key === 'new' && p.devs) { x.fillStyle = '#8a6416'; x.fillText(p.devs + ' أجهزة', W - 90, y + 106); }
+      y += rowH;
+    });
+    // كنسل / تحويل / ترحيل
+    y += 6;
+    x.textAlign = 'right'; x.font = '800 26px ' + F; x.fillStyle = '#6b4f16';
+    x.fillText(stats.map(function (p) { return p.label + ' ' + (p.n || 0); }).join('   ·   '), W - 90, y + 30);
+    y += 96;
+    // ليستة حمراء: متبقي + مرحّل
+    var drawList = function (title, arr, color) {
+      if (!arr.length) return;
+      x.textAlign = 'right'; x.font = '900 30px ' + F; x.fillStyle = color;
+      x.fillText(title, W - 90, y + 34);
+      y += 44;
+      arr.forEach(function (it) {
+        x.textAlign = 'right'; x.font = '700 24px ' + F; x.fillStyle = '#2a2a26';
+        x.fillText(daySumRowText(it), W - 100, y + 32);
+        y += 54;
+      });
+      y += 10;
+    };
+    drawList('متبقي (' + (dsp.left || 0) + ')', leftList, '#b3261e');
+    drawList('مرحّل', deferList, '#b3261e');
+    drawList('محتاجة ملاحظة', noNote, '#8a6416');
+    // الفوتر
+    x.textAlign = 'center'; x.fillStyle = '#0f3d2e'; x.font = '900 40px ' + F;
+    x.fillText('KNET', W / 2, H - 78);
+    x.font = '800 21px ' + F; x.fillStyle = '#8a9a92';
+    x.fillText('سجل الأعمال اليومي', W / 2, H - 48);
+    return c;
+  }
+
+  function shareDaySummary() {
+    var iso = selDay();
+    var c = daySummaryCanvas(iso);
+    shareImage(c, 'knet-day-' + iso + '.png', 'ملخص يوم ' + fmtDayLong(iso));
+  }
+
   function shareImage(c, name, title) {
     var done = function (blob) {
       try {
@@ -7793,7 +7890,8 @@
       '<div class="daytot-h">' +
         '<span class="daytot-t">' + esc('ملخص يوم ' + fmtDayLong(iso)) + '</span>' +
         '<span class="daytot-d">' + esc(fmtDayShort(iso)) + ' \u00b7 شغل اليوم كله</span>' +
-      '</div>' +
+      '<button class="daytot-share" data-act="share-day" type="button">مشاركة التقرير</button>' +
+        '</div>' +
       '<div class="daytot-row">' +
         parts.map(function (p) {
           var pDev = (p.key === 'new') ? (p.devs || 0) : 0;
@@ -10099,6 +10197,7 @@
     if (act === 'bk-send') { sendAutoBackup(); return; }
     if (act === 'bk-later') { markBkSent(); return; }
     if (act === 'bk-dl') { autobkExportNewest(); return; }
+    if (act === 'share-day') { shareDaySummary(); return; }
     if (act === 'bk-auto-now') { checkAutoBackup(); toast('بحفظ نسخة…'); return; }
 
     if (act === 'rem22-open') { rem22Open(); return; }
