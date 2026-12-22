@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-22 04:25:22 · نسخة محلية';
+  var BUILD = 'build 2026-12-22 04:27:15 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -4585,6 +4585,99 @@
     return co + (ref ? ' · ' + ref : '') + (dev ? ' · ' + dev : '');
   }
 
+  // ---------- نسخة مشفّرة بكلمة سر (للمشاركة أو الحفظ بره الموبايل) ----------
+  function encB64(buf) {
+    var b = new Uint8Array(buf), s = '';
+    for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s);
+  }
+  function encUnb64(str) {
+    var s = atob(String(str || '')), a = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+    return a;
+  }
+  function encKey(pw, salt, iter) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey('raw', enc.encode(String(pw)), { name: 'PBKDF2' }, false, ['deriveKey'])
+      .then(function (base) {
+        return crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' },
+          base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+      });
+  }
+  function encMakeBackup(pw) {
+    var json = JSON.stringify(backupPayloadNow());
+    var salt = crypto.getRandomValues(new Uint8Array(16));
+    var iv = crypto.getRandomValues(new Uint8Array(12));
+    var iter = 120000;
+    return encKey(pw, salt, iter).then(function (key) {
+      return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(json));
+    }).then(function (ct) {
+      return JSON.stringify({
+        app: 'knet-work', kind: 'knet-backup-enc', v: 1,
+        kdf: { alg: 'PBKDF2-SHA256', iter: iter, salt: encB64(salt) },
+        iv: encB64(iv), data: encB64(ct),
+        exportedAt: new Date().toISOString(), exportedAtKuwait: fmtDT(Date.now()), build: BUILD
+      }, null, 2);
+    });
+  }
+  function encReadBackup(obj, pw) {
+    var salt = encUnb64(obj.kdf.salt), iv = encUnb64(obj.iv), ct = encUnb64(obj.data);
+    return encKey(pw, salt, Number(obj.kdf.iter) || 120000).then(function (key) {
+      return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+    }).then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); });
+  }
+
+  function viewPwAsk() {
+    var a = S.pwAsk || {};
+    var enc = a.mode !== 'dec';
+    var h = '<div class="sheet-bg" data-act="sheet-close"></div>' +
+      '<div class="sheet" role="dialog" aria-modal="true">' +
+        '<div class="sheet-h"><div class="sheet-t">' + (enc ? 'نسخة بكلمة سر' : 'افتح النسخة المشفّرة') + '</div>' +
+          '<button class="ico" data-act="sheet-close" type="button" aria-label="إغلاق">\u2715</button></div>' +
+        '<div class="sheet-b pw">' +
+          (enc ? '<div class="pw-warn">كلمة السر مش بتتحفظ في التطبيق ولا في أي مكان. لو نسيتها مفيش طريقة ترجّع الملف — النسخة التلقائية العادية (من غير كلمة سر) هي اللي تفضل شغالة.</div>'
+               : '<div class="pw-warn">دي نسخة مشفّرة — اكتب كلمة السر اللي اتعملت بيها.</div>') +
+          '<input class="in pw-in" id="pw-in" type="password" autocomplete="new-password" placeholder="كلمة السر" />' +
+          (enc ? '<input class="in pw-in" id="pw-in2" type="password" autocomplete="new-password" placeholder="تأكيد كلمة السر" />' : '') +
+          '<div class="pw-b"><button class="rep-btn primary" data-act="pw-go" type="button">' + (enc ? 'شفّر ونزّل' : 'افتح') + '</button>' +
+          '<button class="rep-btn" data-act="sheet-close" type="button">إلغاء</button></div>' +
+          '<div class="pw-err" id="pw-err"></div>' +
+        '</div>' +
+      '</div>';
+    return h;
+  }
+
+  function pwGo() {
+    var a = S.pwAsk || {};
+    var el = document.getElementById('pw-in');
+    var pw = el ? String(el.value || '') : '';
+    var err = function (m) { var e = document.getElementById('pw-err'); if (e) e.textContent = m; };
+    if (!pw || pw.length < 4) { err('كلمة السر لازم 4 حروف على الأقل'); return; }
+    if (a.mode !== 'dec') {
+      var el2 = document.getElementById('pw-in2');
+      var pw2 = el2 ? String(el2.value || '') : '';
+      if (pw2 !== pw) { err('كلمتين السر مش زي بعض'); return; }
+      encMakeBackup(pw).then(function (json) {
+        var name = 'knet-backup-enc-' + todayISO() + '.json';
+        var ok = downloadBackupJson(json, name);
+        S.pwAsk = null;
+        toast(ok ? 'نزلت النسخة المشفّرة — من غير كلمة السر مفيش فايدة منها' : 'مش عارف أنزّل النسخة');
+        render();
+      }).catch(function () { err('مش عارف أشفّر — جرّب تاني'); });
+      return;
+    }
+    encReadBackup(a.obj || {}, pw).then(function (obj) {
+      var parsed = parseBackup(obj);
+      if (!parsed) { err('الملف مش نسخة صالحة'); return; }
+      S.pwAsk = null;
+      S.restore = parsed;
+      S.notice = '';
+      render();
+      toast('اتفتحت النسخة المشفّرة');
+    }).catch(function () { err('كلمة السر غلط'); });
+  }
+
   function daySummaryCanvas(iso) {
     var dsp = daySummaryParts(iso);
     var types = dsp.parts.filter(function (p) { return !p.status; });
@@ -4596,7 +4689,7 @@
     var pad = 40;
     var rowH = 116;
     var listH = function (arr) { return arr.length ? (44 + arr.length * 54 + 10) : 0; };
-    var H = 40 + 150 + 190 + types.length * rowH + 96 + listH(leftList) + listH(deferList) + listH(noNote) + 120 + 40;
+    var H = 40 + 150 + 190 + types.length * rowH + 72 + listH(leftList) + listH(deferList) + 140;
     var c = document.createElement('canvas');
     c.width = W; c.height = H;
     var x = c.getContext('2d');
@@ -7588,7 +7681,8 @@
     } else {
       h += '<div class="abk-t">نسخ تلقائية على الجهاز: ' + esc(String(list.length)) + ' أيام</div>' +
         '<div class="abk-s">آخر نسخة: ' + esc(when) + ' · بتتحفظ لوحدها كل يوم من غير ما تعمل حاجة.</div>' +
-        '<div class="abk-b"><button class="rep-btn" data-act="bk-dl" type="button">نزّل آخر نسخة</button></div>';
+        '<div class="abk-b"><button class="rep-btn" data-act="bk-dl" type="button">نزّل آخر نسخة</button>' +
+        '<button class="rep-btn" data-act="bk-enc" type="button">نسخة بكلمة سر</button></div>';
     }
     return h + '</section>';
   }
@@ -9329,11 +9423,13 @@
   function renderSheet() {
     var host = document.getElementById('sheet-host');
     if (!host) return;
+    if (!S.sheet && S.pwAsk) { host.innerHTML = viewPwAsk(); return; }
     if (!S.sheet) { host.innerHTML = ''; return; }
     host.innerHTML = S.sheet.mode === 'nums' ? viewNums()
       : S.sheet.mode === 'nbalog' ? viewNbaLog()
       : S.sheet.mode === 'pastelink' ? viewPasteLink()
       : S.sheet.mode === 'daysum' ? viewDaySum()
+      : S.sheet.mode === 'pw' ? viewPwAsk()
       : S.sheet.mode === 'newday' ? viewNewDay()
       : (S.sheet.mode === 'kind' ? viewKind() : viewSheet());
     var issueEl = host.querySelector('input[name="issue"]');
@@ -9589,6 +9685,7 @@
     rd.onload = function () {
       var obj = null;
       try { obj = JSON.parse(String(rd.result || '')); } catch (err) { obj = null; }
+      if (obj && obj.kind === 'knet-backup-enc') { S.pwAsk = { mode: 'dec', obj: obj }; S.sheet = { mode: 'pw' }; renderSheet(); return; }
       var parsed = parseBackup(obj);
       if (!parsed) { toast('الملف ده مش نسخة صالحة'); return; }
       S.restore = parsed;
@@ -10205,6 +10302,8 @@
     if (act === 'share-day') { shareDaySummary(); return; }
     if (act === 'bk-auto-now') { checkAutoBackup(); toast('بحفظ نسخة…'); return; }
 
+    if (act === 'bk-enc') { S.pwAsk = { mode: 'enc' }; S.sheet = { mode: 'pw' }; renderSheet(); return; }
+    if (act === 'pw-go') { pwGo(); return; }
     if (act === 'rem22-open') { rem22Open(); return; }
     if (act === 'rem22-x') { var stx = rem22State(); stx.dismissed = 1; rem22Save(stx); render(); return; }
     if (act === 'rem22-perm') {
