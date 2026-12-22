@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-22 19:12:18 · نسخة محلية';
+  var BUILD = 'build 2026-12-22 19:16:26 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2748,6 +2748,7 @@
       '<button class="act-b' + (dupN ? ' merge-on' : '') + '" data-act="merge-scan" type="button"' +
         (dupN ? ' title="' + esc(dupN + ' كارت متشابه') + '"' : '') + '>دمج المتشابه</button>' +
       '<button class="act-b" data-act="paste-link" type="button">لصق لينك</button>' +
+      '<button class="act-b" data-act="photo-scan" type="button">صوّر الورقة</button>' +
       '<button class="act-b" data-act="backup" type="button">نسخة احتياطية</button>' +
       '<button class="act-b" data-act="lock-edit" type="button">' + ((S.lock && S.lock.on) ? 'قفل التطبيق: شغال' : 'قفل التطبيق') + '</button>' +
       '<button class="act-b' + (S.settings && S.settings.dark ? ' on' : '') + '" data-act="theme-dark" type="button">' + (S.settings && S.settings.dark ? 'الوضع الليلي ✓' : 'الوضع الليلي') + '</button>' +
@@ -2818,6 +2819,7 @@
       ' <button class="lnk" data-act="merge-undo" type="button">تراجع</button></div>';
 
     out += '<input type="file" id="bk-file" accept=".json,application/json" hidden>';
+    out += '<input type="file" id="kp-file-scan" accept="image/*" capture="environment" hidden>';
     out += '<input type="file" id="proof-file" accept="image/*" hidden>';
 
     // شريط الترحيل أول حاجة في صفحة اليوم
@@ -9674,9 +9676,9 @@
 
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (t && (t.id === 'kp-file' || t.id === 'kp-file-top')) {
+    if (t && (t.id === 'kp-file' || t.id === 'kp-file-top' || t.id === 'kp-file-scan')) {
       var topPhoto = t.files && t.files[0];
-      if (t.id === 'kp-file-top' && !S.quickOpen) {
+      if ((t.id === 'kp-file-top' || t.id === 'kp-file-scan') && !S.quickOpen) {
         S.quickOpen = true; S.quickErr = ''; S.quickErrField = '';
         S.quickDraft = S.quickDraft || { kind: (S.tab === 'all' || S.tab === 'bank' || S.tab === 'wait') ? 'volt' : S.tab, date: selDay() };
       }
@@ -11195,6 +11197,7 @@
       S.sheet = { mode: 'daysum', k: t.getAttribute('data-k') || 'new', day: t.getAttribute('data-day') || selDay(), sec: t.getAttribute('data-sec') || '' };
       renderSheet(); return;
     }
+    if (act === 'photo-scan') { var ps = document.getElementById('kp-file-scan'); if (ps) ps.click(); return; }
     if (act === 'paste-link') {
       S.pasteLinkText = '';
       S.pasteLinkErr = '';
