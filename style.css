@@ -2678,3 +2678,24 @@ body.dark .dleft-empty{color:#9aa89f}
 /* شيب البنك على الكارت */
 .stchip.s-bnk{background:#EEF3F8;border-color:#C9D9E6;color:#1F4B6B;font-weight:900;letter-spacing:.2px}
 body.dark .stchip.s-bnk{background:#16222b;border-color:#27404f;color:#bcd7e8}
+/* نسخ احتياطية تلقائية */
+.abk{margin:10px 0 12px;border:1px solid #DCE7E1;background:#F7FBF9;border-radius:16px;padding:11px 13px}
+.abk.stale{border-color:#E7C9A2;background:#FDF6E9}
+.abk-t{font-size:13.5px;font-weight:900;color:#1C4A34}
+.abk.stale .abk-t{color:#8A6416}
+.abk-s{font-size:12px;color:#5C6B62;line-height:1.6;margin:4px 0 8px}
+.abk-b{display:flex;gap:8px}
+.abk-b .rep-btn{flex:1}
+.rem22{margin:10px 0 12px;border:1px solid #E3D3EC;background:#FBF7FD;border-radius:16px;padding:11px 13px}
+.rem22-h{display:flex;align-items:center;justify-content:space-between}
+.rem22-t{font-size:13px;font-weight:900;color:#5B3A63}
+.rem22-x{border:0;background:none;color:#8A7A5C;font-size:14px;cursor:pointer;font-family:inherit}
+.rem22-n{font-size:26px;font-weight:900;color:#1C4A34;margin-top:2px;display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+.rem22-n span{font-size:12px;font-weight:800;color:#5C6B62}
+.rem22-s{font-size:12px;color:#5C6B62;line-height:1.6;margin:4px 0 8px}
+.rem22-b{display:flex;gap:8px}
+.rem22-b .rep-btn{flex:1}
+body.dark .abk{background:#131a17;border-color:#2a3a33}
+body.dark .abk-t{color:#cfe3d6}
+body.dark .rem22{background:#191622;border-color:#2f2a3d}
+body.dark .rem22-n{color:#dfd4ee}
