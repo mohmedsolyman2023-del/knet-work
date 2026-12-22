@@ -2701,3 +2701,10 @@ body.dark .rem22{background:#191622;border-color:#2f2a3d}
 body.dark .rem22-n{color:#dfd4ee}
 .daytot-share{border:1px solid #D9C48F;background:#FFF8E9;color:#6B4F16;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:900;font-family:inherit;cursor:pointer;white-space:nowrap}
 .daytot-share:active{transform:scale(.97)}
+/* نسخة بكلمة سر */
+.pw{padding:6px 4px 10px}
+.pw-warn{font-size:12.5px;line-height:1.7;color:#8A6416;background:#FFF8E9;border:1px dashed #D9C48F;border-radius:12px;padding:9px 11px;margin-bottom:9px}
+.pw-in{width:100%;margin-bottom:8px;padding:11px 12px;font-size:15px}
+.pw-b{display:flex;gap:8px}
+.pw-b .rep-btn{flex:1}
+.pw-err{color:#b3261e;font-size:12px;font-weight:800;margin-top:6px;min-height:16px}
