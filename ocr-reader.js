@@ -17,6 +17,7 @@
     'اسم التاجر بالانجليزي':'merchantName','اسم الشركة بالانجليزي':'merchantName','اسم التاجر بالعربي':'merchantNameAr','اسم الشركة بالعربي':'merchantNameAr',
     'contact number': 'contactNumber', 'sponsor bank': 'sponsorBank', 'bank':'sponsorBank', 'bank name':'sponsorBank', 'البنك':'sponsorBank', 'ref':'faultNo', 'ref number':'faultNo', 'operation status': 'opStatus',
     'technician': 'technician', 'merchant id': 'merchantId', 'terminal type': 'terminalType', 'fault type': 'faultType',
+    'sponsoring tank': 'sponsorBank', 'sponsor tank': 'sponsorBank', 'sponsoring barik': 'sponsorBank', 'sponsoring': 'sponsorBank',
     'spare parts': 'spareParts', 'contact name': 'contactName', 'request type':'requestType', 'service type':'requestType',
     'رقم البلاغ':'faultNo', 'رقم الفولت':'faultNo', 'فولت نمبر':'faultNo', 'وصف العطل':'faultDesc', 'تاريخ البلاغ':'dateReported', 'رقم الجهاز':'terminalId', 'أرقام الأجهزة':'terminalId',
     'اسم التاجر':'merchantName', 'اسم الشركة':'merchantName', 'موقع التاجر':'merchantLocation', 'رقم الاتصال':'contactNumber',
