@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 22:40:33 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 22:41:01 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -3476,6 +3476,8 @@
       (it.bank ? '<span class="cch cch-b">' + esc(String(it.bank)) + '</span>' : '') +
       '<span class="cch cch-s' + (st === 'done' ? ' on' : '') + '">' + esc(st === 'done' ? (doneLine(it) || 'تم الإنجاز') : (st === 'cancel' ? 'كنسل' : 'لسه مفتوح')) + '</span>' +
       (t.length ? '<span class="cch cch-t" dir="ltr">' + esc(t[0]) + (t.length > 1 ? ' +' + (t.length - 1) : '') + '</span>' : '') +
+      (it.date ? '<span class="cch cch-d">مسجل ' + esc(fmtDayShort(String(it.date).slice(0, 10))) + '</span>' : '') +
+      ((it.carriedFrom || it.deferFrom) ? '<span class="cch cch-c">مرحّل من ' + esc(fmtDayShort(String(it.carriedFrom || it.deferFrom).slice(0, 10))) + '</span>' : '') +
       '</div>';
     return out;
   }
