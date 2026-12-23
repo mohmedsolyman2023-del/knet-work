@@ -2718,3 +2718,7 @@ body.dark .rem22-n{color:#dfd4ee}
 .stchip.s-wa-face{cursor:pointer;display:inline-flex;align-items:center;gap:3px;background:#e8f7ee;color:#0b6b3a;border:1px solid #bfe6cf}
 .stchip.s-wa-face svg{display:block}
 .panel-top{display:flex;justify-content:flex-start;margin:0 0 6px}
+
+/* ---------- الشريط السفلي: كل التابات تدخل الشاشة (حتى مع «خط أكبر») ---------- */
+.tabbar .tab{flex:1 1 0;min-width:0;padding:12px 4px}
+.tabbar{overflow:hidden}
