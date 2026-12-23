@@ -15,7 +15,7 @@
     'existing knet merchant no':'ignore','bank comment':'ignore','device type':'ignore','no of terminal request':'terminalQty', 'no of terminals':'terminalQty','number of terminals':'terminalQty',
     'merchant arabic name':'merchantNameAr','merchant name arabic':'merchantNameAr','merchant name ar':'merchantNameAr','merchant name in arabic':'merchantNameAr',
     'اسم التاجر بالانجليزي':'merchantName','اسم الشركة بالانجليزي':'merchantName','اسم التاجر بالعربي':'merchantNameAr','اسم الشركة بالعربي':'merchantNameAr',
-    'contact number': 'contactNumber', 'sponsor bank': 'sponsorBank', 'bank':'sponsorBank', 'operation status': 'opStatus',
+    'contact number': 'contactNumber', 'sponsor bank': 'sponsorBank', 'bank':'sponsorBank', 'bank name':'sponsorBank', 'البنك':'sponsorBank', 'ref':'faultNo', 'ref number':'faultNo', 'operation status': 'opStatus',
     'technician': 'technician', 'merchant id': 'merchantId', 'terminal type': 'terminalType', 'fault type': 'faultType',
     'spare parts': 'spareParts', 'contact name': 'contactName', 'request type':'requestType', 'service type':'requestType',
     'رقم البلاغ':'faultNo', 'رقم الفولت':'faultNo', 'فولت نمبر':'faultNo', 'وصف العطل':'faultDesc', 'تاريخ البلاغ':'dateReported', 'رقم الجهاز':'terminalId', 'أرقام الأجهزة':'terminalId',
@@ -59,8 +59,44 @@
       if (norm===k || norm===k+':' || norm===k+' :') return {key:labels[k],inline:'',plural:/^(?:terminal (?:ids|id s|no s|numbers)|tids)$/.test(k)};
       var sep=norm.slice(k.length).match(/^\s*[:：]\s*/);
       if (norm.indexOf(k)===0 && sep) return {key:labels[k],inline:clean(original.slice(Math.max(original.indexOf(':'),original.indexOf('：'))+1))};
+      // الليبل والقيمة في سطر واحد من غير نقطتين (الـOCR لزق السطرين): «Ref No. 015801»
+      if (norm.indexOf(k)===0 && norm.charAt(k.length)===' ') {
+        var rest = trimPunct(original.slice(k.length).replace(/^[\s:：.\-]+/,''));
+        var kk = labels[k];
+        if (rest && !looksLikeLabel(rest)) {
+          var inlineOk = ((kk==='faultNo'||kk==='merchantId'||kk==='terminalQty') && /^[A-Za-z0-9][A-Za-z0-9\-\/ ]{0,22}$/.test(rest) && /\d/.test(rest))
+            || (kk==='sponsorBank' && /^[A-Za-z][A-Za-z&.\-]{1,12}$/.test(rest));
+          if (inlineOk) return {key:kk, inline:rest};
+        }
+      }
     }
     return null;
+  }
+  // قيمة شكلها اسم خانة (Label) مش بيانات — زي «Contact Name» — ممنوع تتحسب قيمة
+  // أكواد بنوك الكويت اللي بتتكتب على الفورمات — OCR بيغلط حرف (CHK بدل CBK)
+  var BANKS = ['CBK','KFH','NBK','AHLI','ABK','GBK','BBYN','WRBA','KIB','BOUBYAN','WARBA'];
+  var BANK_ALIAS = { 'CHK':'CBK','C8K':'CBK','CBX':'CBK','CBR':'CBK','KPH':'KFH','KFHH':'KFH','KEH':'KFH','HEH':'KFH','KFM':'KFH','N8K':'NBK','NBX':'NBK','AHLY':'AHLI','ALAHI':'AHLI','BBYAN':'BBYN','BOUBYAN':'BBYN','WARBA':'WRBA' };
+  function normBank(v) {
+    var raw = String(v == null ? '' : v).toUpperCase().replace(/[^A-Z]/g, '');
+    if (!raw) return { code:'', guessed:false };
+    if (BANK_ALIAS[raw]) return { code:BANK_ALIAS[raw], guessed:true };
+    if (BANKS.indexOf(raw) >= 0) return { code:raw, guessed:false };
+    for (var i = 0; i < BANKS.length; i++) {
+      var b = BANKS[i];
+      if (Math.abs(b.length - raw.length) <= 1 && editDist(raw, b) <= 1) return { code:b, guessed:true };
+    }
+    return { code:'', guessed:false };
+  }
+  function looksLikeLabel(v) {
+    var n = String(v == null ? '' : v).toLowerCase().replace(/[.():،]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!n) return false;
+    if (labels[n]) return true;
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (n === k) return true;
+      if (n.indexOf(k) === 0 && n.length <= k.length + 3) return true;
+    }
+    return false;
   }
   function linesFromBlocks(blocks) {
     var out=[];
@@ -81,7 +117,7 @@
     return out.filter(function(l){return l.s;}).sort(function(a,b){return a.b.y0-b.b.y0 || a.b.x0-b.b.x0;});
   }
   function parse(blocks, width, recovered) {
-    var lines=linesFromBlocks(blocks), f={}, allTerms=[], low=false;
+    var lines=linesFromBlocks(blocks), f={}, allTerms=[], low=false, bankGuessed=false, faultGuessed=false;
     var anchors=lines.filter(function(l){l.label=label(l.s);return l.label;});
     var printed=[];
     var maxX=Math.max(24,width*.065);
@@ -160,6 +196,7 @@
       }
       if((key==='merchantName'||key==='merchantNameAr') && value.replace(/[^\p{L}]/gu,'').length<4) return;
       if((key==='merchantName'||key==='merchantNameAr') && (!/\p{L}/u.test(value) || /^(?:n\/?a|none|null|any|name|company|merchant|unknown|not available)$/i.test(value) || candidates[0].c<45)) return;
+      if((key==='merchantName'||key==='merchantNameAr') && looksLikeLabel(value)) return;
       if(key==='faultNo') value=digits(value).replace(/[^A-Za-z0-9\- ]+$/,'').trim();
       if(key==='faultNo' && /^\d{8}[1lI]$/.test(value)) value=value.slice(0,-1)+'I';
       if(key==='faultNo' && !/^[A-Z0-9][A-Z0-9\- ]{2,23}$/i.test(value)) return;
@@ -167,15 +204,20 @@
       if(key==='terminalQty' && !/^[1-9]\d?$/.test(digits(value))) return;
       if(key==='merchantId' && !/^\d{5,16}$/.test(digits(value))) return;
       if(key==='sponsorBank') {
-        var okBank=function(v){return /^[A-Za-z][A-Za-z&.\- ]{1,15}$/.test(String(v||'').trim());};
+        var okBank=function(v){return /^[A-Za-z][A-Za-z&.\- ]{1,15}$/.test(String(v||'').trim()) || !!normBank(v).code;};
         if(!okBank(value)) {
           var alt=null;
           for(var ci=0;ci<candidates.length;ci++) if(okBank(candidates[ci].s)) { alt=candidates[ci]; break; }
           if(!alt) return;
           value=alt.s; candidates=[alt].concat(candidates.filter(function(c){return c!==alt;}));
+          bankGuessed=true;
         }
       }
       if(key==='oldTerminalId' && !/^\d{6,12}$/.test(digits(value))) return;
+      if(key==='sponsorBank') {
+        var nbk = normBank(value);
+        if (nbk.code) { if (nbk.code !== String(value).trim()) bankGuessed = true; value = nbk.code; }
+      }
       value = trimPunct(value);
       if(['faultNo','merchantId','contactNumber','dateReported','oldTerminalId'].indexOf(key)>=0) value=digits(value);
       (f[key] || (f[key]=[])).push(value);
@@ -184,7 +226,7 @@
     if (recovered && recovered.length && !(f.merchantName && f.merchantName.length)) f.merchantName=recovered.slice();
     var names=distinctNames((f.merchantName||[]));
     var refs=distinctNames((f.faultNo||[]));
-    var ambiguous=names.length>1 || refs.length>1;
+    var ambiguous=false;
     var fields={};
     Object.keys(f).forEach(function(k){fields[k]=f[k][0];});
     if (fields.merchantNameLoc) {
@@ -200,7 +242,7 @@
     if (!fields.faultNo) {
       for (var li=0; li<lines.length; li++) {
         var gf = faultFromSubject(lines[li].s);
-        if (gf) { fields.faultNo = gf; break; }
+        if (gf) { fields.faultNo = gf; faultGuessed = true; break; }
       }
     }
     var terminalExclusions=(f.faultNo||[]).concat(f.merchantId||[]).concat(f.oldTerminalId||[]).map(function(x){return digits(x).replace(/\s+/g,'');});
@@ -220,7 +262,22 @@
     var arNames=distinctNames((f.merchantNameAr||[]));
     if (!fields.merchantName && arNames.length===1) fields.merchantName=fields.merchantNameAr;
     if (!fields.merchantLocation && fields.merchantLocationAr) fields.merchantLocation=fields.merchantLocationAr;
-    if (arNames.length>1 || (terminals.length>1 && !fields.merchantName)) ambiguous=true;
+    // شركتين مختلفين فعلاً؟ نشيل الأسماء اللي هي في الحقيقة ليبل أو عنوان أو اسم بنك
+    var locs=[fields.merchantLocation, fields.merchantLocationAr].filter(Boolean);
+    var bankish=/^(?:cbk|kfh|nbk|ahli|burgan|boubyan|bbyan|gbk|warba|kuwait finance|gulf bank|commercial bank|national bank|al ahli|abk)$/i;
+    var realNames=names.filter(function(v){
+      var letters=String(v).replace(/[^\p{L}]/gu,'');
+      if(letters.length<4) return false;
+      if(looksLikeLabel(v)) return false;
+      if(bankish.test(String(v).trim())) return false;
+      return !locs.some(function(L){ var ln=normName(L), vn=normName(v); return vn && (ln.indexOf(vn)>=0 || sameName(v,L)); });
+    });
+    var refKey=function(x){ return digits(String(x||'')).replace(/[^0-9A-Za-z]/g,'').toUpperCase().replace(/[A-Z]$/,'').replace(/^0+/,''); };
+    var realRefs=[];
+    refs.forEach(function(v){ var k=refKey(v); if(!k) return; if(!realRefs.some(function(o){return refKey(o)===k;})) realRefs.push(v); });
+    var realAr=arNames.filter(function(v){ return !looksLikeLabel(v) && String(v).replace(/[^\p{L}]/gu,'').length>=4; });
+    if (realNames.length>1 || realRefs.length>1 || realAr.length>1) ambiguous=true;
+    if (terminals.length>1 && !fields.merchantName) ambiguous=true;
     var termHeads = anchors.filter(function(l){return l.label.key==='terminalId' && !l.label.inline;});
     lines.forEach(function(l){
       if (l.label || l.s.length>16 || !/^terminal\b/i.test(l.s)) return;
@@ -229,7 +286,8 @@
     });
     var printedTerm = printed.length && anchors.some(function(l){return l.label.key==='terminalQty';}) && lines.find(function(l){return /^terminal\s+(?:a|l[do]s?|1[do]s?)$/i.test(l.s);});
     if (!termHeads.length && printedTerm) termHeads.push(printedTerm);
-    return { fields:fields, terminals:terminals, ambiguous:ambiguous, uncertain:low, printed:printed, termHeads:termHeads, terminalExclusions:terminalExclusions };
+    return { fields:fields, terminals:terminals, ambiguous:ambiguous, uncertain:low, printed:printed, termHeads:termHeads, terminalExclusions:terminalExclusions,
+      bankGuessed:bankGuessed, faultGuessed:faultGuessed };
   }
   function normName(x) {
     return String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -269,7 +327,7 @@
   function nameOk(val,conf) {
     if (conf<78) return false;
     if (!/^[A-Za-z][A-Za-z0-9 '&().,\-]{3,79}$/.test(val)) return false;
-    if (label(val)) return false;
+    if (label(val) || looksLikeLabel(val)) return false;
     if (/^(?:name|company|merchant|unknown|none|any|n\/?a)$/i.test(val)) return false;
     if (val.replace(/[^A-Za-z]/g,'').length<5) return false;
     if (!/\s/.test(val.trim()) && val.trim().length<7) return false;
@@ -445,7 +503,10 @@
     Object.keys(extra.fields || {}).forEach(function (k) { if (!base.fields[k]) base.fields[k] = extra.fields[k]; });
     if (!base.terminals.length && (extra.terminals || []).length) base.terminals = extra.terminals;
     if (extra.raw) base.raw = String(base.raw || '') + '\n' + String(extra.raw || '');
-    if (extra.ambiguous) base.ambiguous = true;
+    // التمريرات الإضافية (شريط مقصوص/معكوس) بتبقى مشوّشة — ما تورّثش حكم «أكتر من شركة»
+    // من تمريرة ثانوية؛ الحكم بيتاخد من القراءة الأساسية بس.
+    if (extra.bankGuessed) base.bankGuessed = true;
+    if (extra.faultGuessed) base.faultGuessed = true;
     if (extra.uncertain) base.uncertain = true;
   }
   function needsMore(p) {
@@ -606,20 +667,20 @@
           if (/^\d{5,10}$/.test(parsed.fields.faultNo)) parsed.faultNoNeedsLetter = true;
         }
         // (ب) رقم التاجر: 8 أرقام — لو 9 وفيها صفر متكرر نشيله، وإلا نعيد قراءة الخانة
-        if (parsed.fields.merchantId && !/^\d{8}$/.test(digits(parsed.fields.merchantId).replace(/\s+/g, ''))) {
+        if (parsed.fields.merchantId && !/^\d{8,9}$/.test(digits(parsed.fields.merchantId).replace(/\s+/g, ''))) {
           var midRaw = digits(parsed.fields.merchantId).replace(/\s+/g, '');
           if (midRaw.length === 9 && midRaw.indexOf('00') >= 0) midRaw = midRaw.replace('00', '0');
           else {
             var lnM = findLine(new RegExp(String(parsed.fields.merchantId).replace(/\s+/g, '\\s*')));
             if (lnM) {
               var tM = digits(await cropRead(lnM.b));
-              var mM = tM.match(/\b(\d{8})\b/);
+              var mM = tM.match(/\b(\d{9})\b/) || tM.match(/\b(\d{8})\b/);
               if (mM) midRaw = mM[1];
               else if (tM.length === 9 && tM.indexOf('00') >= 0) midRaw = tM.replace('00', '0');
             }
           }
           if (midRaw && midRaw !== parsed.fields.merchantId) { parsed.fields.merchantId = midRaw; parsed.uncertain = true; }
-          if (!/^\d{8}$/.test(digits(parsed.fields.merchantId).replace(/\s+/g, ''))) parsed.merchantIdUnclear = true;
+          if (!/^\d{8,9}$/.test(digits(parsed.fields.merchantId).replace(/\s+/g, ''))) parsed.merchantIdUnclear = true;
         }
         // (ج) «Completed by»: m في الآخر غالبًا rn — نعيد قراءة الخانة ونقارن
         if (parsed.fields.completedBy && /m$/i.test(parsed.fields.completedBy)) {
