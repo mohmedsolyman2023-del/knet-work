@@ -776,12 +776,19 @@
               // نلاقي الرقم جنب كلمة no/ref في نفس السطر، ونقصّه لوحده ونقراه بتكبير 6x
               // الرقم بيكون في نفس سطر الليبل (Ref No. / Sponsoring Bank ...): نلاقي السطر وناخد أول رقم فيه
               var wCand = null;
-              for (var li2 = 0; li2 < linesS.length && !wCand; li2++) {
-                if (!/(?:no\b|ref|fault|\bرقم)/i.test(linesS[li2].text)) continue;
-                for (var wj = 0; wj < linesS[li2].words.length; wj++) {
-                  var wCur = String(linesS[li2].words[wj].text || '');
-                  if (/^[0-9OoIl]{5,10}[A-Za-z]?$/.test(wCur)) { wCand = linesS[li2].words[wj]; break; }
+              var digWord = function (ln) {
+                for (var wj = 0; wj < ln.words.length; wj++) {
+                  var wT = String(ln.words[wj].text || '');
+                  if (/^[0-9OoIl]{5,10}[A-Za-z]?$/.test(wT)) return ln.words[wj];
                 }
+                return null;
+              };
+              for (var li2 = 0; li2 < linesS.length && !wCand; li2++) {
+                var hasLabel = /(?:no\b|ref|fault|\bرقم)/i.test(linesS[li2].text);
+                var afterHead = li2 > 0 && /(?:installation|request|reguest|فولت|بلاغ)/i.test(linesS[li2 - 1].text);
+                if (!hasLabel && !afterHead) continue;
+                wCand = digWord(linesS[li2]);
+                if (!wCand && linesS[li2 + 1]) wCand = digWord(linesS[li2 + 1]);
               }
               if (wCand) {
                 var wb = wCand.bbox, padW = Math.max(6, Math.round((wb.y1 - wb.y0) * 0.7));
@@ -796,11 +803,18 @@
                   gW.drawImage(c, ox, oy, ow, oh, 0, 0, cW.width, cW.height);
                   await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_WORD, tessedit_char_whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-' });
                   var rW = await w.recognize(cW, {});
+                  var vWa = digits(clean((rW.data && rW.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
+                  var confWa = Number((rW.data && rW.data.confidence) || 0);
+                  await w.setParameters({ tessedit_char_whitelist: '0123456789' });
+                  var rW2 = await w.recognize(cW, {});
                   cW.width = cW.height = 1;
-                  var vW = digits(clean((rW.data && rW.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
-                  var confW = Number((rW.data && rW.data.confidence) || 0);
+                  var vWb = digits(clean((rW2.data && rW2.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
+                  var confWb = Number((rW2.data && rW2.data.confidence) || 0);
+                  var vW = vWa, confW = confWa;
+                  if (vWb && vWb === vWa) { confW = Math.max(confWa, confWb) + 6; }
+                  else if (vWb && (!vWa || confWb > confWa + 8)) { vW = vWb; confW = confWb; }
                   var mW = vW.match(/^(\d{5,10})([A-Za-z])?$/);
-                  if (mW && confW >= 75 && taken.indexOf(mW[1]) < 0) {
+                  if (mW && confW >= 82 && taken.indexOf(mW[1]) < 0) {
                     parsed.fields.faultNo = mW[1] + (mW[2] ? (/[1lI]/.test(mW[2]) ? 'I' : mW[2].toUpperCase()) : '');
                     parsed.faultNoRef = 'read';
                   }
