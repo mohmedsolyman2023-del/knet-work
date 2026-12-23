@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 22:35:03 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 22:37:19 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2980,24 +2980,30 @@
     }).length;
   }
 
+  // نفس فلتر التاب لكن على مفتاح محدد — عشان العدّاد يطابق الليستة اللي التاب بيفتحها
+  function tabMatchKey(it, key) {
+    if (!it) return false;
+    if (key === 'cal') return true;
+    if (key === 'defer') return isDeferred(it);
+    if (key === 'wait') return it.state === 'wait';
+    if (key === 'transfer') return !!it.transfer;
+    if (key === 'bank') return isNba(it);
+    if (key === 'cancel') return it.state === 'cancel';
+    if (it.state === 'wait' || it.state === 'post' || it.state === 'noans' || it.state === 'cancel') return false;
+    if (key === 'all') return true;
+    return kindOf(it) === key && !it.transfer;
+  }
+
   function openCountFor(tabKey) {
     if (tabKey === 'defer') return deferredList().length;
-    if (tabKey === 'cancel') {
-      var dsp0 = daySummaryParts(selDay());
-      var cp = (dsp0.parts || []).filter(function (x) { return x.key === 'cancel'; })[0];
-      return (cp && cp.n) || 0;
-    }
-    if (tabKey === 'transfer') return remainTransferN();
-    if (tabKey === 'bank') return remainNbaN();
-    var dsp = daySummaryParts(selDay());
-    var leftOf = function (k) {
-      var p2 = (dsp.parts || []).filter(function (x) { return x.key === k; })[0];
-      return (p2 && p2.leftN) || 0;
-    };
-    if (tabKey === 'all') {
-      return ['new', 'volt', 'approve', 'remove'].reduce(function (a, k) { return a + leftOf(k); }, 0) + remainTransferN();
-    }
-    return leftOf(tabKey);
+    // العدّاد = عدد الكروت اللي التاب بيعرضها فعلاً لنفس اليوم
+    var dsel = selDay();
+    var list = (S.items || []).filter(function (it) {
+      if (!it) return false;
+      if (String(it.date || '') !== dsel) return false;
+      return tabMatchKey(it, tabKey);
+    });
+    return list.length;
   }
 
   function bulkCount() {
