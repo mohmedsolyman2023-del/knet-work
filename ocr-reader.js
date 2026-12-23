@@ -753,6 +753,7 @@
             var bands = [[0.24, 0.42], [0.32, 0.50], [0.40, 0.58]];
             await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_BLOCK, tessedit_char_whitelist: '' });
             for (var bq = 0; bq < bands.length && !parsed.fields.faultNo; bq++) {
+              await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_BLOCK, tessedit_char_whitelist: '' });
               var y0S = Math.round(c.height * bands[bq][0]), y1S = Math.round(c.height * bands[bq][1]);
               var stripW = Math.round(c.width * 0.34), stripH = Math.max(40, y1S - y0S);
               var cS = document.createElement('canvas');
@@ -797,10 +798,19 @@
                 var oh = Math.min(c.height - oy, Math.ceil((wb.y1 - wb.y0) / 6) + padW * 2);
                 if (ow > 8 && oh > 8) {
                   var cW = document.createElement('canvas');
-                  cW.width = Math.round(ow * 6); cW.height = Math.round(oh * 6);
+                  cW.width = Math.round(ow * 8); cW.height = Math.round(oh * 8);
                   var gW = cW.getContext('2d'); gW.imageSmoothingQuality = 'high';
                   gW.fillStyle = '#fff'; gW.fillRect(0, 0, cW.width, cW.height);
                   gW.drawImage(c, ox, oy, ow, oh, 0, 0, cW.width, cW.height);
+                  try {
+                    var idW = gW.getImageData(0, 0, cW.width, cW.height), pxW = idW.data;
+                    for (var pi = 0; pi < pxW.length; pi += 4) {
+                      var gv = (pxW[pi] * 0.299 + pxW[pi+1] * 0.587 + pxW[pi+2] * 0.114);
+                      var bw = gv < 150 ? 0 : 255;
+                      pxW[pi] = pxW[pi+1] = pxW[pi+2] = bw;
+                    }
+                    gW.putImageData(idW, 0, 0);
+                  } catch (eBin) {}
                   await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_WORD, tessedit_char_whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-' });
                   var rW = await w.recognize(cW, {});
                   var vWa = digits(clean((rW.data && rW.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
@@ -810,6 +820,8 @@
                   cW.width = cW.height = 1;
                   var vWb = digits(clean((rW2.data && rW2.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
                   var confWb = Number((rW2.data && rW2.data.confidence) || 0);
+                  parsed.refDbg = parsed.refDbg || [];
+                  parsed.refDbg.push({ b: bq, wa: vWa.slice(0, 14), ca: Math.round(confWa), wb: vWb.slice(0, 14), cb: Math.round(confWb) });
                   var vW = vWa, confW = confWa;
                   if (vWb && vWb === vWa) { confW = Math.max(confWa, confWb) + 6; }
                   else if (vWb && (!vWa || confWb > confWa + 8)) { vW = vWb; confW = confWb; }
