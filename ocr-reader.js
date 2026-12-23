@@ -703,10 +703,8 @@
       }
       // (هـ) رقم الفولت (Ref No.): خانة صغيرة على الفورم — نقصّها ونكبّرها ونقراها لوحدها
       if (!parsed.fields.faultNo) {
-        parsed.refDbg = { found: null, tries: [], lines: [] };
         try {
           var Lref = linesFromBlocks(r.data.blocks);
-          parsed.refDbg.lines = Lref.filter(function(x){ return /no|num|ref|fault|\d/i.test(x.s) && clean(x.s).length<=40; }).slice(0, 24).map(function(x){ return clean(x.s).slice(0, 40); });
           var refLab = null;
           var refRe = /^(?:ref(?:erence)?\.?\s*(?:no\.?|number)?\b|fault\s*(?:no\.?|number|ref)\b|رقم\s*(?:البلاغ|الفولت))/i;
           var notRef = /tel|contact|bank|merchant|terminal|address|email|name|date|sic|comment|mobile|phone/i;
@@ -723,7 +721,6 @@
               { x: Math.max(0, refLab.b.x0 - hL * 0.8), y: Math.max(0, refLab.b.y1 - hL * 0.4), w: Math.min(c.width, Math.max(9 * hL, (refLab.b.x1 - refLab.b.x0) * 1.4)), h: hL * 3.4 }
             ];
             await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_LINE, tessedit_char_whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-' });
-            parsed.refDbg.found = clean(refLab.s).slice(0, 40);
             var bestRef = null;
             for (var tb = 0; tb < tryBoxes.length && !bestRef; tb++) {
               var B = tryBoxes[tb];
@@ -740,7 +737,6 @@
                 .replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
               var confR = Number((rR.data && rR.data.confidence) || 0);
               var mR = txtR.match(/(\d{5,10})\s*([A-Za-z])?/);
-              parsed.refDbg.tries.push({ box: tb, txt: txtR.slice(0, 20), conf: Math.round(confR) });
               if (mR) bestRef = { v: mR[1] + (mR[2] ? (/[1lI]/.test(mR[2]) ? 'I' : mR[2].toUpperCase()) : ''), conf: confR };
             }
             if (bestRef && bestRef.v) {
@@ -772,8 +768,6 @@
               cS.width = cS.height = 1;
               var txtS = String((rS.data && rS.data.text) || '');
               var confS = Number((rS.data && rS.data.confidence) || 0);
-              parsed.refDbg = parsed.refDbg || {};
-              parsed.refDbg['strip' + bq] = txtS.replace(/\s+/g, ' ').slice(0, 180);
               // نلاقي الرقم جنب كلمة no/ref في نفس السطر، ونقصّه لوحده ونقراه بتكبير 6x
               // الرقم بيكون في نفس سطر الليبل (Ref No. / Sponsoring Bank ...): نلاقي السطر وناخد أول رقم فيه
               var wCand = null;
@@ -800,8 +794,6 @@
                   cW.width = cW.height = 1;
                   var vW = digits(clean((rW.data && rW.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
                   var confW = Number((rW.data && rW.data.confidence) || 0);
-                  parsed.refDbg = parsed.refDbg || {};
-                  parsed.refDbg['word' + bq] = { txt: vW.slice(0, 16), conf: Math.round(confW) };
                   var mW = vW.match(/^(\d{5,10})([A-Za-z])?$/);
                   if (mW && confW >= 75 && taken.indexOf(mW[1]) < 0) {
                     parsed.fields.faultNo = mW[1] + (mW[2] ? (/[1lI]/.test(mW[2]) ? 'I' : mW[2].toUpperCase()) : '');
