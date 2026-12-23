@@ -765,6 +765,11 @@
               try {
                 (rS.data.blocks || []).forEach(function(bl){ (bl.paragraphs||[]).forEach(function(pp){ (pp.lines||[]).forEach(function(ln){ linesS.push({ text: String(ln.text || ''), words: (ln.words || []) }); }); }); });
               } catch (eW) {}
+              try {
+                parsed.refDbg2 = (parsed.refDbg2 || []).concat([{ b: bq, blocks: (rS.data.blocks || []).length, lines: linesS.length,
+                  words: linesS.reduce(function(n, L){ return n + L.words.length; }, 0),
+                  firstLines: linesS.slice(0, 6).map(function(L){ return String(L.text).slice(0, 50); }) }]);
+              } catch (eD2) {}
               cS.width = cS.height = 1;
               var txtS = String((rS.data && rS.data.text) || '');
               var confS = Number((rS.data && rS.data.confidence) || 0);
