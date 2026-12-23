@@ -2714,3 +2714,7 @@ body.dark .rem22-n{color:#dfd4ee}
 .wcmp{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .wcmp-i{font-size:12px;font-weight:800;color:#1C4A34;background:#F1F7F3;border:1px solid #D9E6DF;border-radius:999px;padding:5px 11px}
 .wk-stats{display:block;width:100%;flex:1 0 100%}
+
+.stchip.s-wa-face{cursor:pointer;display:inline-flex;align-items:center;gap:3px;background:#e8f7ee;color:#0b6b3a;border:1px solid #bfe6cf}
+.stchip.s-wa-face svg{display:block}
+.panel-top{display:flex;justify-content:flex-start;margin:0 0 6px}
