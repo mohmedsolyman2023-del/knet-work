@@ -706,7 +706,7 @@
         parsed.refDbg = { found: null, tries: [], lines: [] };
         try {
           var Lref = linesFromBlocks(r.data.blocks);
-          parsed.refDbg.lines = Lref.slice(0, 14).map(function(x){ return clean(x.s).slice(0, 40); });
+          parsed.refDbg.lines = Lref.filter(function(x){ return /no|num|ref|fault|\d/i.test(x.s) && clean(x.s).length<=40; }).slice(0, 24).map(function(x){ return clean(x.s).slice(0, 40); });
           var refLab = null;
           var refRe = /^(?:ref(?:erence)?\.?\s*(?:no\.?|number)?\b|fault\s*(?:no\.?|number|ref)\b|رقم\s*(?:البلاغ|الفولت))/i;
           var notRef = /tel|contact|bank|merchant|terminal|address|email|name|date|sic|comment|mobile|phone/i;
