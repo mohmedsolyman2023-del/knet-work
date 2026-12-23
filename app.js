@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 22:40:00 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 22:40:33 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -3458,13 +3458,26 @@
   function cardCoHtml(it) {
     var en = String((it && it.merchant) || '').trim();
     var ar = arNameOf(it);
-    var nm = (ar && en && ar !== en) ? (ar + ' | ' + en) : (ar || en);
-    var ltr = !!(nm && /^[\x20-\x7E]+$/.test(nm));
+    var first = ar || en, second = (ar && en && ar !== en) ? en : '';
+    var ref = String((it && (it.faultNo || it.ref)) || '').trim();
     return '<div class="card-co">' +
-      '<span class="card-co-k">اسم الشركة</span>' +
-      '<div class="card-co-n' + (nm ? '' : ' card-co-empty') + '"' + (ltr ? ' dir="ltr"' : ' dir="auto"') + '>' +
-        esc(nm || 'غير محدد') + '</div>' +
+      (ref ? '<div class="card-refrow"><span class="card-ref">' + esc(ref) + '</span></div>' : '') +
+      '<div class="card-co-n' + (first ? '' : ' card-co-empty') + '" dir="auto">' + esc(first || 'غير محدد') + '</div>' +
+      (second ? '<div class="card-co-e" dir="ltr">' + esc(second) + '</div>' : '') +
       '</div>';
+  }
+
+  // شيب صغير: النوع · البنك · الحالة والوقت · رقم الجهاز
+  function cardChipsHtml(it) {
+    var v = eff(it), st = v.state || '';
+    var t = termList(it);
+    var out = '<div class="card-chips">' +
+      '<span class="cch cch-k k-' + kindOf(it) + '">' + esc(kindLabel(kindOf(it))) + '</span>' +
+      (it.bank ? '<span class="cch cch-b">' + esc(String(it.bank)) + '</span>' : '') +
+      '<span class="cch cch-s' + (st === 'done' ? ' on' : '') + '">' + esc(st === 'done' ? (doneLine(it) || 'تم الإنجاز') : (st === 'cancel' ? 'كنسل' : 'لسه مفتوح')) + '</span>' +
+      (t.length ? '<span class="cch cch-t" dir="ltr">' + esc(t[0]) + (t.length > 1 ? ' +' + (t.length - 1) : '') + '</span>' : '') +
+      '</div>';
+    return out;
   }
 
   function companyLabel(name) {
@@ -8988,8 +9001,7 @@
     var dirty = !!draftPatch(it);
     var notes = v.notes || '';
     var h = '<div class="panel">' +
-      '<div class="panel-top"><button class="mini-edit" data-act="edit" data-id="' + esc(it.id) + '" type="button">تعديل البيانات</button></div>' +
-      cardCoHtml(it) +
+      '<div class="panel-top"></div>' +
       cardTermsHtml(it) +
       proofCardHtml(it) +
       companyHistoryHtml(it) +
@@ -9127,7 +9139,7 @@
     var waL = waHref(ph0, it), telL = telHref([ph0]);
     var drN = S.draft[it.id] || {};
     var noteVal = (drN.notes !== undefined) ? drN.notes : (v.notes || '');
-    var head = '<div class="card-head">' +
+    var head = '<div class="card-head">' + cardCoHtml(it) + cardChipsHtml(it) +
       '<div class="card-acts">' +
         (waL ? '<a class="card-act ca-wa" href="' + esc(waL) + '" data-ct="wa" data-cid="' + esc(it.id) + '" target="_blank" rel="noopener noreferrer">واتساب</a>' : '') +
         (telL ? '<a class="card-act ca-tel" href="' + esc(telL) + '" data-ct="call" data-cid="' + esc(it.id) + '">اتصال</a>' : '') +
