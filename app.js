@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 15:54:05 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 15:59:35 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -6671,6 +6671,7 @@
         r.merchantIdUnclear ? 'رقم التاجر محتاج مراجعة' : '',
         (f.merchantId && !/^\d{8,9}$/.test(String(f.merchantId).replace(/\s+/g,''))) ? 'رقم التاجر مش ٩ أرقام — راجعه قبل الحفظ' : '',
         r.faultGuessed ? 'رقم الفولت متخمّن من نص الصورة — راجعه' : '',
+        (r.faultNoRef === 'low') ? 'رقم الفولت مقروء بثقة قليلة — راجعه' : '',
         r.bankGuessed ? 'البنك متخمّن من الصورة — راجعه' : '',
         r.completedByUnclear ? '«خلصه» محتاج تأكيد (m ولا rn)' : ''].filter(Boolean).join(' · '), place:f.merchantLocation || f.merchantLocationAr || '', notes:notes.join(' · '), date:dt.date || prev.date || selDay(), at:dt.at || '' };
   }
