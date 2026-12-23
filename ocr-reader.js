@@ -776,42 +776,33 @@
               var confS = Number((rS.data && rS.data.confidence) || 0);
               // نلاقي الرقم جنب كلمة no/ref في نفس السطر، ونقصّه لوحده ونقراه بتكبير 6x
               // الرقم بيكون في نفس سطر الليبل (Ref No. / Sponsoring Bank ...): نلاقي السطر وناخد أول رقم فيه
-              var wCand = null;
-              var digWord = function (ln) {
-                for (var wj = 0; wj < ln.words.length; wj++) {
-                  var wT = String(ln.words[wj].text || '');
-                  if (/^[0-9OoIl]{5,10}[A-Za-z]?$/.test(wT)) return ln.words[wj];
-                }
-                return null;
-              };
-              for (var li2 = 0; li2 < linesS.length && !wCand; li2++) {
-                var hasLabel = /(?:no\b|ref|fault|\bرقم)/i.test(linesS[li2].text);
-                var afterHead = li2 > 0 && /(?:installation|request|reguest|فولت|بلاغ)/i.test(linesS[li2 - 1].text);
-                if (!hasLabel && !afterHead) continue;
-                wCand = digWord(linesS[li2]);
-                if (!wCand && linesS[li2 + 1]) wCand = digWord(linesS[li2 + 1]);
+              // نلاقي سطر الليبل (Ref No. / Fault No.) ونقصّ الخانة اللي تحته بالظبط
+              var refLine = null;
+              for (var li2 = 0; li2 < linesS.length && !refLine; li2++) {
+                if (!/(?:no\b|ref|fault|\bرقم)/i.test(linesS[li2].text)) continue;
+                if (!linesS[li2].words.length) continue;
+                refLine = linesS[li2];
               }
-              if (wCand) {
-                var wb = wCand.bbox, padW = Math.max(6, Math.round((wb.y1 - wb.y0) * 0.7));
-                var ox = Math.max(0, Math.floor(wb.x0 / 6) - padW), oy = Math.max(0, Math.floor(wb.y0 / 6) + y0S - padW);
-                var ow = Math.min(c.width - ox, Math.ceil((wb.x1 - wb.x0) / 6) + padW * 2);
-                var oh = Math.min(c.height - oy, Math.ceil((wb.y1 - wb.y0) / 6) + padW * 2);
-                if (ow > 8 && oh > 8) {
+              if (refLine) {
+                var lw = refLine.words, lb = lw[0].bbox;
+                var bx0 = lb.x0, bx1 = lb.x1, by0 = lb.y0, by1 = lb.y1;
+                for (var lwi = 1; lwi < lw.length; lwi++) {
+                  bx0 = Math.min(bx0, lw[lwi].bbox.x0); bx1 = Math.max(bx1, lw[lwi].bbox.x1);
+                  by0 = Math.min(by0, lw[lwi].bbox.y0); by1 = Math.max(by1, lw[lwi].bbox.y1);
+                }
+                var lh = Math.max(6, (by1 - by0) / 6);
+                var padW2 = Math.round(lh * 0.8);
+                var ox = Math.max(0, Math.floor(bx0 / 6) - padW2);
+                var oy = Math.max(0, Math.floor(by1 / 6) + y0S + 1);
+                var ow = Math.min(c.width - ox, Math.max(Math.round(lh * 4), Math.ceil((bx1 - bx0) / 6 * 1.15) + padW2));
+                var oh = Math.min(c.height - oy, Math.round(lh * 2.2));
+                if (ow > 10 && oh > 8) {
                   var cW = document.createElement('canvas');
                   cW.width = Math.round(ow * 8); cW.height = Math.round(oh * 8);
                   var gW = cW.getContext('2d'); gW.imageSmoothingQuality = 'high';
                   gW.fillStyle = '#fff'; gW.fillRect(0, 0, cW.width, cW.height);
                   gW.drawImage(c, ox, oy, ow, oh, 0, 0, cW.width, cW.height);
-                  try {
-                    var idW = gW.getImageData(0, 0, cW.width, cW.height), pxW = idW.data;
-                    for (var pi = 0; pi < pxW.length; pi += 4) {
-                      var gv = (pxW[pi] * 0.299 + pxW[pi+1] * 0.587 + pxW[pi+2] * 0.114);
-                      var bw = gv < 150 ? 0 : 255;
-                      pxW[pi] = pxW[pi+1] = pxW[pi+2] = bw;
-                    }
-                    gW.putImageData(idW, 0, 0);
-                  } catch (eBin) {}
-                  await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_WORD, tessedit_char_whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-' });
+                  await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_LINE, tessedit_char_whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-' });
                   var rW = await w.recognize(cW, {});
                   var vWa = digits(clean((rW.data && rW.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
                   var confWa = Number((rW.data && rW.data.confidence) || 0);
@@ -820,19 +811,14 @@
                   cW.width = cW.height = 1;
                   var vWb = digits(clean((rW2.data && rW2.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
                   var confWb = Number((rW2.data && rW2.data.confidence) || 0);
-                  parsed.refDbg = parsed.refDbg || [];
-                  parsed.refDbg.push({ b: bq, wa: vWa.slice(0, 14), ca: Math.round(confWa), wb: vWb.slice(0, 14), cb: Math.round(confWb),
-                    box: [ox, oy, ow, oh, c.width, c.height], word: String(wCand.text || '').slice(0, 12), wb2: [Math.round(wb.x0), Math.round(wb.y0), Math.round(wb.x1), Math.round(wb.y1)], y0S: y0S });
-                  var vW = vWa, confW = confWa;
-                  if (vWb && vWb === vWa) { confW = Math.max(confWa, confWb) + 6; }
-                  else if (vWb && (!vWa || confWb > confWa + 8)) { vW = vWb; confW = confWb; }
-                  var mW = vW.match(/^(\d{5,10})([A-Za-z])?$/);
-                  if (mW && confW >= 82 && taken.indexOf(mW[1]) < 0) {
+                  // لازم القراءتين يتفقوا وثقة عالية — غير كده الخانة تفضل فاضية
+                  var mW = vWa.match(/^(\d{5,10})([A-Za-z])?$/);
+                  var agree = vWb && vWb === vWa && confWa >= 80 && confWb >= 80;
+                  if (mW && agree && taken.indexOf(mW[1]) < 0) {
                     parsed.fields.faultNo = mW[1] + (mW[2] ? (/[1lI]/.test(mW[2]) ? 'I' : mW[2].toUpperCase()) : '');
                     parsed.faultNoRef = 'read';
                   }
                 }
-                await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_BLOCK });
               }
               var mS = txtS.match(/(?:ref(?:erence)?|re[fг]|fault)\s*(?:no\.?|number)?\s*[:.\-]?\s*([0-9OoIl]{5,10})\s*([A-Za-z])?/i);
               if (mS && !parsed.fields.faultNo) {
