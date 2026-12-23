@@ -710,14 +710,15 @@
           var notRef = /tel|contact|bank|merchant|terminal|address|email|name|date|sic|comment|mobile|phone/i;
           for (var qr = 0; qr < Lref.length && !refLab; qr++) {
             var sQ = clean(Lref[qr].s);
-            if (sQ.length > 18 || notRef.test(sQ)) continue;
-            if (refRe.test(sQ) || /^(?:[a-z]{2,4}\s*(?:no\.?|number)\b)/i.test(sQ)) refLab = Lref[qr];
+            var headQ = sQ.slice(0, 12);
+            if (notRef.test(headQ)) continue;
+            if (refRe.test(sQ) || /^[a-z]{2,4}\s*(?:no\.?|number)\b/i.test(sQ)) refLab = Lref[qr];
           }
           if (refLab) {
             var hL = Math.max(9, refLab.b.y1 - refLab.b.y0);
             var tryBoxes = [
-              { x: Math.max(0, refLab.b.x0 - hL * 0.3), y: Math.max(0, refLab.b.y1 - hL * 0.25), w: Math.max(refLab.b.x1 - refLab.b.x0, hL * 7), h: hL * 2.4 },
-              { x: Math.max(0, refLab.b.x0 - hL * 0.8), y: Math.max(0, refLab.b.y1 - hL * 0.4), w: Math.max((refLab.b.x1 - refLab.b.x0) * 1.4, hL * 9), h: hL * 3.4 }
+              { x: Math.max(0, refLab.b.x0 - hL * 0.3), y: Math.max(0, refLab.b.y1 - hL * 0.25), w: Math.min(c.width, Math.max(6 * hL, hL * 7)), h: hL * 2.4 },
+              { x: Math.max(0, refLab.b.x0 - hL * 0.8), y: Math.max(0, refLab.b.y1 - hL * 0.4), w: Math.min(c.width, Math.max(9 * hL, (refLab.b.x1 - refLab.b.x0) * 1.4)), h: hL * 3.4 }
             ];
             await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_LINE, tessedit_char_whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-' });
             var bestRef = null;
