@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 22:43:44 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 22:44:44 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -10234,7 +10234,8 @@
       dd.state = (shown === want) ? '' : want;
       S.warnDirty = null;
       var nowDone = dd.state === 'done';
-      render();
+      // أي إجراء بيحفظ أول حاجة أي ملاحظة أو تعديل لسه في المسودة — من غير دوسة حفظ
+      saveDraft(dsid);
       // «تم الإنجاز» بيفتح الكاميرا وبيعلّق صورة على الكارت (لو مفيش صورة لسه)
       if (nowDone && !S.proofs[dsid]) setTimeout(function () { proofPick(dsid); }, 280);
       return;
