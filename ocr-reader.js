@@ -765,9 +765,9 @@
               gS.fillStyle = '#fff'; gS.fillRect(0, 0, cS.width, cS.height);
               gS.drawImage(c, 0, y0S, stripW, stripH, 0, 0, cS.width, cS.height);
               var rS = await w.recognize(cS, {}, {blocks:true});
-              var wordsS = [];
+              var linesS = [];
               try {
-                (rS.data.blocks || []).forEach(function(bl){ (bl.paragraphs||[]).forEach(function(pp){ (pp.lines||[]).forEach(function(ln){ (ln.words||[]).forEach(function(wd){ wordsS.push(wd); }); }); }); });
+                (rS.data.blocks || []).forEach(function(bl){ (bl.paragraphs||[]).forEach(function(pp){ (pp.lines||[]).forEach(function(ln){ linesS.push({ text: String(ln.text || ''), words: (ln.words || []) }); }); }); });
               } catch (eW) {}
               cS.width = cS.height = 1;
               var txtS = String((rS.data && rS.data.text) || '');
@@ -775,11 +775,14 @@
               parsed.refDbg = parsed.refDbg || {};
               parsed.refDbg['strip' + bq] = txtS.replace(/\s+/g, ' ').slice(0, 180);
               // نلاقي الرقم جنب كلمة no/ref في نفس السطر، ونقصّه لوحده ونقراه بتكبير 6x
+              // الرقم بيكون في نفس سطر الليبل (Ref No. / Sponsoring Bank ...): نلاقي السطر وناخد أول رقم فيه
               var wCand = null;
-              for (var wi = 1; wi < wordsS.length && !wCand; wi++) {
-                var wPrev = String(wordsS[wi-1].text || ''), wCur = String(wordsS[wi].text || '');
-                if (!/(?:^|[^a-z])(?:no|ref|re[fг]|fault)/i.test(wPrev)) continue;
-                if (/^[0-9OoIl]{5,10}[A-Za-z]?$/.test(wCur)) wCand = wordsS[wi];
+              for (var li2 = 0; li2 < linesS.length && !wCand; li2++) {
+                if (!/(?:no\b|ref|fault|\bرقم)/i.test(linesS[li2].text)) continue;
+                for (var wj = 0; wj < linesS[li2].words.length; wj++) {
+                  var wCur = String(linesS[li2].words[wj].text || '');
+                  if (/^[0-9OoIl]{5,10}[A-Za-z]?$/.test(wCur)) { wCand = linesS[li2].words[wj]; break; }
+                }
               }
               if (wCand) {
                 var wb = wCand.bbox, padW = Math.max(6, Math.round((wb.y1 - wb.y0) * 0.7));
