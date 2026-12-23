@@ -752,28 +752,32 @@
           }
           // لو الليبل نفسه مش مقروء في المرور الأساسي: نكبّر شريط الهيدر ونقراه لوحده
           if (!parsed.fields.faultNo) {
-            var stripH = Math.round(c.height * 0.5), stripW = Math.round(c.width * 0.55);
-            var cS = document.createElement('canvas');
-            cS.width = stripW * 4; cS.height = stripH * 4;
-            var gS = cS.getContext('2d'); gS.imageSmoothingQuality = 'high';
-            gS.fillStyle = '#fff'; gS.fillRect(0, 0, cS.width, cS.height);
-            gS.drawImage(c, 0, 0, stripW, stripH, 0, 0, cS.width, cS.height);
-            await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_BLOCK, tessedit_char_whitelist: '' });
-            var rS = await w.recognize(cS, {});
-            cS.width = cS.height = 1;
-            var txtS = String((rS.data && rS.data.text) || '');
-            var confS = Number((rS.data && rS.data.confidence) || 0);
-            parsed.refDbg = parsed.refDbg || {}; parsed.refDbg.strip = txtS.replace(/\s+/g, ' ').slice(0, 200);
             var taken = [parsed.fields.merchantId, parsed.fields.contactNumber, parsed.fields.terminalId, parsed.fields.oldTerminalId, parsed.fields.terminalQty]
               .concat(parsed.terminals || []).map(function(x){ return digits(String(x || '')).replace(/\s+/g, ''); }).filter(Boolean);
-            var mS = txtS.match(/(?:ref(?:erence)?|re[fг]|fault)\s*(?:no\.?|number)?\s*[:.\-]?\s*([0-9OoIl]{5,10})\s*([A-Za-z])?/i);
-            if (!mS) mS = txtS.match(/\bno\.?\s*[:.\-]?\s*([0-9OoIl]{5,10})\s*([A-Za-z])?/i);
-            if (mS) {
-              var vS = digits(mS[1]).replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1').replace(/\s+/g, '');
-              if (/^\d{5,10}$/.test(vS) && taken.indexOf(vS) < 0) {
-                parsed.fields.faultNo = vS + (mS[2] ? (/[1lI]/.test(mS[2]) ? 'I' : mS[2].toUpperCase()) : '');
-                parsed.faultNoRef = confS >= 65 ? 'read' : 'low';
-                if (confS < 65) parsed.uncertain = true;
+            var bands = [[0.22, 0.56], [0.34, 0.68]];
+            await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_BLOCK, tessedit_char_whitelist: '' });
+            for (var bq = 0; bq < bands.length && !parsed.fields.faultNo; bq++) {
+              var y0S = Math.round(c.height * bands[bq][0]), y1S = Math.round(c.height * bands[bq][1]);
+              var stripW = Math.round(c.width * 0.55), stripH = Math.max(40, y1S - y0S);
+              var cS = document.createElement('canvas');
+              cS.width = stripW * 4; cS.height = stripH * 4;
+              var gS = cS.getContext('2d'); gS.imageSmoothingQuality = 'high';
+              gS.fillStyle = '#fff'; gS.fillRect(0, 0, cS.width, cS.height);
+              gS.drawImage(c, 0, y0S, stripW, stripH, 0, 0, cS.width, cS.height);
+              var rS = await w.recognize(cS, {});
+              cS.width = cS.height = 1;
+              var txtS = String((rS.data && rS.data.text) || '');
+              var confS = Number((rS.data && rS.data.confidence) || 0);
+              parsed.refDbg = parsed.refDbg || {};
+              parsed.refDbg['strip' + bq] = txtS.replace(/\s+/g, ' ').slice(0, 180);
+              var mS = txtS.match(/(?:ref(?:erence)?|re[fг]|fault)\s*(?:no\.?|number)?\s*[:.\-]?\s*([0-9OoIl]{5,10})\s*([A-Za-z])?/i);
+              if (mS) {
+                var vS = digits(mS[1]).replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1').replace(/\s+/g, '');
+                if (/^\d{5,10}$/.test(vS) && taken.indexOf(vS) < 0) {
+                  parsed.fields.faultNo = vS + (mS[2] ? (/[1lI]/.test(mS[2]) ? 'I' : mS[2].toUpperCase()) : '');
+                  parsed.faultNoRef = confS >= 65 ? 'read' : 'low';
+                  if (confS < 65) parsed.uncertain = true;
+                }
               }
             }
             await w.setParameters({ tessedit_pageseg_mode: t.PSM.SPARSE_TEXT });
