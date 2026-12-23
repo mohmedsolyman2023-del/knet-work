@@ -8726,6 +8726,17 @@
 
   var PHONE_SVG = '<svg viewBox="0 0 24 24" width="13" height="13"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z"/></svg>';
 
+  // نشيل الصفوف الفاضية من بلوك التفاصيل — الكارت يبقى أقصر
+  function dropEmptyKv(html) {
+    var parts = String(html || '').split('<div class="kv-r');
+    var out = [parts[0]];
+    for (var i = 1; i < parts.length; i++) {
+      if (parts[i].indexOf('v-empty') >= 0) continue;
+      out.push('<div class="kv-r' + parts[i]);
+    }
+    return out.join('');
+  }
+
   function viewKv(it, hideWhatsApp) {
     var h = '<div class="kv">';
     h += '<div class="kv-r"><span class="k">وقت التسجيل الأصلي</span><span class="v">' +
@@ -9010,7 +9021,11 @@
             (oldTermOf(it) ? '<div class="rpl-old">الجهاز القديم: <bdi dir="ltr">' + esc(oldTermOf(it)) + '</bdi></div>' : '') +
             '<button class="rep-btn primary rpl-recv" data-act="rpl-receive" data-id="' + esc(it.id) + '" type="button">استلمت الجهاز القديم</button>' +
             '<div class="rpl-hint">الكارت ده استبدال — لازم تأكد إن الجهاز القديم رجع لك قبل ما تقفله.</div>' +
-          '</div>')) + '</div>' : '') + viewKv(it);
+          '</div>')) + '</div>' : '') +
+      '<details class="kv-wrap">' +
+        '<summary class="kv-sum">تفاصيل إضافية (البنك، التاجر، المكان، وقت التسجيل…)</summary>' +
+        dropEmptyKv(viewKv(it)) +
+      '</details>';
     if (kindOf(it) === 'new' && dueNote(it)) {
       h += '<div class="due-note">مهلة التركيب: ' + esc(dueNote(it)) +
         (voltRunning(it) ? ' · ' + esc(cdText(it)) : '') + '</div>';
