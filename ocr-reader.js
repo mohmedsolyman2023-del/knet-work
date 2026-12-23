@@ -783,6 +783,14 @@
                 if (!linesS[li2].words.length) continue;
                 refLine = linesS[li2];
               }
+              if (!refLine) {
+                // مفيش ليبل مقروء: نستخدم سطر عنوان الفورم ونقصّ اللي تحته (مكان رقم الفولت المعتاد)
+                for (var lh2 = 0; lh2 < linesS.length && !refLine; lh2++) {
+                  if (!/(?:installation|request|reguest|فولت|بلاغ)/i.test(linesS[lh2].text)) continue;
+                  if (!linesS[lh2].words.length) continue;
+                  refLine = linesS[lh2];
+                }
+              }
               if (refLine) {
                 var lw = refLine.words, lb = lw[0].bbox;
                 var bx0 = lb.x0, bx1 = lb.x1, by0 = lb.y0, by1 = lb.y1;
