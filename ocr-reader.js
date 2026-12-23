@@ -707,7 +707,12 @@
           var Lref = linesFromBlocks(r.data.blocks);
           var refLab = null;
           var refRe = /^(?:ref(?:erence)?\.?\s*(?:no\.?|number)?\b|fault\s*(?:no\.?|number|ref)\b|رقم\s*(?:البلاغ|الفولت))/i;
-          for (var qr = 0; qr < Lref.length && !refLab; qr++) if (refRe.test(Lref[qr].s)) refLab = Lref[qr];
+          var notRef = /tel|contact|bank|merchant|terminal|address|email|name|date|sic|comment|mobile|phone/i;
+          for (var qr = 0; qr < Lref.length && !refLab; qr++) {
+            var sQ = clean(Lref[qr].s);
+            if (sQ.length > 18 || notRef.test(sQ)) continue;
+            if (refRe.test(sQ) || /^(?:[a-z]{2,4}\s*(?:no\.?|number)\b)/i.test(sQ)) refLab = Lref[qr];
+          }
           if (refLab) {
             var hL = Math.max(9, refLab.b.y1 - refLab.b.y0);
             var tryBoxes = [
@@ -727,15 +732,16 @@
               gR.drawImage(c, B.x, B.y, bw2, bh2, 0, 0, cR.width, cR.height);
               var rR = await w.recognize(cR, {});
               cR.width = cR.height = 1;
-              var txtR = digits(clean((rR.data && rR.data.text) || '')).replace(/\s+/g, '');
+              var txtR = digits(clean((rR.data && rR.data.text) || '')).replace(/\s+/g, '')
+                .replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
               var confR = Number((rR.data && rR.data.confidence) || 0);
               var mR = txtR.match(/(\d{5,10})\s*([A-Za-z])?/);
               if (mR) bestRef = { v: mR[1] + (mR[2] ? (/[1lI]/.test(mR[2]) ? 'I' : mR[2].toUpperCase()) : ''), conf: confR };
             }
             if (bestRef && bestRef.v) {
               parsed.fields.faultNo = bestRef.v;
-              parsed.faultNoRef = bestRef.conf >= 72 ? 'read' : 'low';
-              if (bestRef.conf < 72) parsed.uncertain = true;
+              parsed.faultNoRef = bestRef.conf >= 65 ? 'read' : 'low';
+              if (bestRef.conf < 65) parsed.uncertain = true;
             }
             await w.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: t.PSM.SPARSE_TEXT });
           }
