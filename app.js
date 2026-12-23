@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 22:34:00 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 22:35:03 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -8036,11 +8036,12 @@
           } else {
             line = 'تم إنجاز ' + arDigits(p.doneN || 0) + ' \u00b7 متبقي ' + arDigits(p.leftN || 0) +
               ' \u00b7 اتكنسل ' + arDigits(p.cancelN || 0) + ' \u00b7 اتحول ' + arDigits(p.transferN || 0);
-            if (p.leftN) line += ' \u00b7 اترحل لبكرة ' + arDigits(p.leftN);
+
           }
           return '<button class="dt-i dt-' + p.key + (p.n ? '' : ' zero') + (sub ? ' dt-stack' : '') + '" type="button" data-act="daysum" data-k="' + p.key + '" data-day="' + esc(iso) + '">' +
             '<span class="dt-l"><b>' + arDigits(p.n || 0) + '</b>' + esc(p.label) + '</span>' + sub +
-            '<span class="dt-sub2">' + esc(line) + '</span></button>';
+            '<span class="dt-sub2">' + esc(line) + '</span>' +
+            (!p.status && p.leftN ? '<span class="dt-sub2 dt-roll">اترحل لبكرة ' + arDigits(p.leftN) + '</span>' : '') + '</button>';
         }).join('') +
       '</div>' +
       '<button class="dgtot" data-act="daysum" data-k="total" data-day="' + esc(iso) + '" type="button">' +
