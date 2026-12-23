@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 18:52:16 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 22:31:03 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -7906,7 +7906,7 @@
       all.push(it);
       if (it.transfer) { trans.push(it); return; }
       if (st === 'cancel') { canc.push(it); return; }
-      if (st === 'done' || Number(it.convertedAt)) { done.push(it); return; }
+      if (st === 'done' || doneAtOf(it)) { done.push(it); return; }
       left.push(it);
     });
     // ليستة «الكل» بتتبني من الدلاء نفسها: كل كارت في دلو واحد بالظبط، ومجموع الدلاء = الكل
@@ -7968,7 +7968,7 @@
     return {
       parts: parts, total: total, typesTotal: total,
       // الإجمالي = كل اللي اتسجل النهاردة: الأنواع + التحويل + الكنسل + الترحيل
-      grand: total + cancN + transN + L.defer.length,
+      grand: total,
       done: doneN, left: leftN, cancelN: cancN, transferN: transN,
       newDev: newDev, devTotal: devTotal,
       coTotal: Object.keys(coAll).length, coAll: Object.keys(coAll).length,
@@ -8036,6 +8036,7 @@
           } else {
             line = 'تم إنجاز ' + arDigits(p.doneN || 0) + ' \u00b7 متبقي ' + arDigits(p.leftN || 0) +
               ' \u00b7 اتكنسل ' + arDigits(p.cancelN || 0) + ' \u00b7 اتحول ' + arDigits(p.transferN || 0);
+            if (p.leftN) line += ' \u00b7 اترحل لبكرة ' + arDigits(p.leftN);
           }
           return '<button class="dt-i dt-' + p.key + (p.n ? '' : ' zero') + (sub ? ' dt-stack' : '') + '" type="button" data-act="daysum" data-k="' + p.key + '" data-day="' + esc(iso) + '">' +
             '<span class="dt-l"><b>' + arDigits(p.n || 0) + '</b>' + esc(p.label) + '</span>' + sub +
@@ -8045,7 +8046,7 @@
       '<button class="dgtot" data-act="daysum" data-k="total" data-day="' + esc(iso) + '" type="button">' +
         '<span class="dgtot-top"><span class="dgtot-l">الإجمالي</span><span class="dgtot-n">' + arDigits(grandN) + '</span></span>' +
         '<span class="dgtot-s">' + esc(comp || 'مفيش حاجة متسجلة') + '</span>' +
-        '<span class="dgtot-x">كل اللي اتسجل النهاردة: الكروت + التحويل + الكنسل + الترحيل</span>' +
+        '<span class="dgtot-x">كل كارت اتسجل النهاردة — بيتحسب مرة واحدة بس، مهما كان اتحوّل أو اتكنسل أو اترحّل</span>' +
       '</button>' +
       '<div class="dleft">' +
         '<div class="dleft-h"><span class="dleft-t">متبقي</span><span class="dleft-n">' + arDigits(dsp.left || 0) + '</span></div>' +
