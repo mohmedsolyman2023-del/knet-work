@@ -701,6 +701,48 @@
         var fm2 = String(parsed.raw || '').match(fnRe);
         if (fm2) { parsed.fields.faultNo = parsed.fields.faultNo + 'I'; parsed.uncertain = true; }
       }
+      // (هـ) رقم الفولت (Ref No.): خانة صغيرة على الفورم — نقصّها ونكبّرها ونقراها لوحدها
+      if (!parsed.fields.faultNo) {
+        try {
+          var Lref = linesFromBlocks(r.data.blocks);
+          var refLab = null;
+          var refRe = /^(?:ref(?:erence)?\.?\s*(?:no\.?|number)?\b|fault\s*(?:no\.?|number|ref)\b|رقم\s*(?:البلاغ|الفولت))/i;
+          for (var qr = 0; qr < Lref.length && !refLab; qr++) if (refRe.test(Lref[qr].s)) refLab = Lref[qr];
+          if (refLab) {
+            var hL = Math.max(9, refLab.b.y1 - refLab.b.y0);
+            var tryBoxes = [
+              { x: Math.max(0, refLab.b.x0 - hL * 0.3), y: Math.max(0, refLab.b.y1 - hL * 0.25), w: Math.max(refLab.b.x1 - refLab.b.x0, hL * 7), h: hL * 2.4 },
+              { x: Math.max(0, refLab.b.x0 - hL * 0.8), y: Math.max(0, refLab.b.y1 - hL * 0.4), w: Math.max((refLab.b.x1 - refLab.b.x0) * 1.4, hL * 9), h: hL * 3.4 }
+            ];
+            await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_LINE, tessedit_char_whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-' });
+            var bestRef = null;
+            for (var tb = 0; tb < tryBoxes.length && !bestRef; tb++) {
+              var B = tryBoxes[tb];
+              var bw2 = Math.min(c.width - B.x, B.w), bh2 = Math.min(c.height - B.y, B.h);
+              if (bw2 < 30 || bh2 < 10) continue;
+              var cR = document.createElement('canvas');
+              cR.width = Math.round(bw2 * 5); cR.height = Math.round(bh2 * 5);
+              var gR = cR.getContext('2d'); gR.imageSmoothingQuality = 'high';
+              gR.fillStyle = '#fff'; gR.fillRect(0, 0, cR.width, cR.height);
+              gR.drawImage(c, B.x, B.y, bw2, bh2, 0, 0, cR.width, cR.height);
+              var rR = await w.recognize(cR, {});
+              cR.width = cR.height = 1;
+              var txtR = digits(clean((rR.data && rR.data.text) || '')).replace(/\s+/g, '');
+              var confR = Number((rR.data && rR.data.confidence) || 0);
+              var mR = txtR.match(/(\d{5,10})\s*([A-Za-z])?/);
+              if (mR) bestRef = { v: mR[1] + (mR[2] ? (/[1lI]/.test(mR[2]) ? 'I' : mR[2].toUpperCase()) : ''), conf: confR };
+            }
+            if (bestRef && bestRef.v) {
+              parsed.fields.faultNo = bestRef.v;
+              parsed.faultNoRef = bestRef.conf >= 72 ? 'read' : 'low';
+              if (bestRef.conf < 72) parsed.uncertain = true;
+            }
+            await w.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: t.PSM.SPARSE_TEXT });
+          }
+        } catch (eRef) {}
+      }
+      // K في آخر رقم الفولت = نفس الرقم من غيرها (26009528K ≡ 26009528)
+      if (parsed.fields.faultNo) parsed.fields.faultNo = String(parsed.fields.faultNo).replace(/\s+/g, '').toUpperCase();
       warmState='ready';
       if (!parsed.raw) parsed.raw = String((r.data && r.data.text) || '');
       return parsed;
