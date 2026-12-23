@@ -764,19 +764,55 @@
               var gS = cS.getContext('2d'); gS.imageSmoothingQuality = 'high';
               gS.fillStyle = '#fff'; gS.fillRect(0, 0, cS.width, cS.height);
               gS.drawImage(c, 0, y0S, stripW, stripH, 0, 0, cS.width, cS.height);
-              var rS = await w.recognize(cS, {});
+              var rS = await w.recognize(cS, {}, {blocks:true});
+              var wordsS = [];
+              try {
+                (rS.data.blocks || []).forEach(function(bl){ (bl.paragraphs||[]).forEach(function(pp){ (pp.lines||[]).forEach(function(ln){ (ln.words||[]).forEach(function(wd){ wordsS.push(wd); }); }); }); });
+              } catch (eW) {}
               cS.width = cS.height = 1;
               var txtS = String((rS.data && rS.data.text) || '');
               var confS = Number((rS.data && rS.data.confidence) || 0);
               parsed.refDbg = parsed.refDbg || {};
               parsed.refDbg['strip' + bq] = txtS.replace(/\s+/g, ' ').slice(0, 180);
+              // نلاقي الرقم جنب كلمة no/ref في نفس السطر، ونقصّه لوحده ونقراه بتكبير 6x
+              var wCand = null;
+              for (var wi = 1; wi < wordsS.length && !wCand; wi++) {
+                var wPrev = String(wordsS[wi-1].text || ''), wCur = String(wordsS[wi].text || '');
+                if (!/(?:^|[^a-z])(?:no|ref|re[fг]|fault)/i.test(wPrev)) continue;
+                if (/^[0-9OoIl]{5,10}[A-Za-z]?$/.test(wCur)) wCand = wordsS[wi];
+              }
+              if (wCand) {
+                var wb = wCand.bbox, padW = Math.max(6, Math.round((wb.y1 - wb.y0) * 0.7));
+                var ox = Math.max(0, Math.floor(wb.x0 / 4) - padW), oy = Math.max(0, Math.floor(wb.y0 / 4) + y0S - padW);
+                var ow = Math.min(c.width - ox, Math.ceil((wb.x1 - wb.x0) / 4) + padW * 2);
+                var oh = Math.min(c.height - oy, Math.ceil((wb.y1 - wb.y0) / 4) + padW * 2);
+                if (ow > 8 && oh > 8) {
+                  var cW = document.createElement('canvas');
+                  cW.width = Math.round(ow * 6); cW.height = Math.round(oh * 6);
+                  var gW = cW.getContext('2d'); gW.imageSmoothingQuality = 'high';
+                  gW.fillStyle = '#fff'; gW.fillRect(0, 0, cW.width, cW.height);
+                  gW.drawImage(c, ox, oy, ow, oh, 0, 0, cW.width, cW.height);
+                  await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_WORD, tessedit_char_whitelist: '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-' });
+                  var rW = await w.recognize(cW, {});
+                  cW.width = cW.height = 1;
+                  var vW = digits(clean((rW.data && rW.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
+                  var confW = Number((rW.data && rW.data.confidence) || 0);
+                  parsed.refDbg = parsed.refDbg || {};
+                  parsed.refDbg['word' + bq] = { txt: vW.slice(0, 16), conf: Math.round(confW) };
+                  var mW = vW.match(/^(\d{5,10})([A-Za-z])?$/);
+                  if (mW && confW >= 75 && taken.indexOf(mW[1]) < 0) {
+                    parsed.fields.faultNo = mW[1] + (mW[2] ? (/[1lI]/.test(mW[2]) ? 'I' : mW[2].toUpperCase()) : '');
+                    parsed.faultNoRef = 'read';
+                  }
+                }
+                await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_BLOCK });
+              }
               var mS = txtS.match(/(?:ref(?:erence)?|re[fг]|fault)\s*(?:no\.?|number)?\s*[:.\-]?\s*([0-9OoIl]{5,10})\s*([A-Za-z])?/i);
-              if (mS) {
+              if (mS && !parsed.fields.faultNo) {
                 var vS = digits(mS[1]).replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1').replace(/\s+/g, '');
-                if (/^\d{5,10}$/.test(vS) && taken.indexOf(vS) < 0) {
+                if (/^\d{5,10}$/.test(vS) && taken.indexOf(vS) < 0 && confS >= 78) {
                   parsed.fields.faultNo = vS + (mS[2] ? (/[1lI]/.test(mS[2]) ? 'I' : mS[2].toUpperCase()) : '');
-                  parsed.faultNoRef = confS >= 65 ? 'read' : 'low';
-                  if (confS < 65) parsed.uncertain = true;
+                  parsed.faultNoRef = 'read';
                 }
               }
             }
