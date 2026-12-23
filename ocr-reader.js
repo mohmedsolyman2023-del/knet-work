@@ -821,7 +821,8 @@
                   var vWb = digits(clean((rW2.data && rW2.data.text) || '')).replace(/\s+/g, '').replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
                   var confWb = Number((rW2.data && rW2.data.confidence) || 0);
                   parsed.refDbg = parsed.refDbg || [];
-                  parsed.refDbg.push({ b: bq, wa: vWa.slice(0, 14), ca: Math.round(confWa), wb: vWb.slice(0, 14), cb: Math.round(confWb) });
+                  parsed.refDbg.push({ b: bq, wa: vWa.slice(0, 14), ca: Math.round(confWa), wb: vWb.slice(0, 14), cb: Math.round(confWb),
+                    box: [ox, oy, ow, oh, c.width, c.height], word: String(wCand.text || '').slice(0, 12), wb2: [Math.round(wb.x0), Math.round(wb.y0), Math.round(wb.x1), Math.round(wb.y1)], y0S: y0S });
                   var vW = vWa, confW = confWa;
                   if (vWb && vWb === vWa) { confW = Math.max(confWa, confWb) + 6; }
                   else if (vWb && (!vWa || confWb > confWa + 8)) { vW = vWb; confW = confWb; }
