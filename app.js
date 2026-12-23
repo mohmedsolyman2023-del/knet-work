@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 12:41:58 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 15:51:41 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -6669,6 +6669,9 @@
       technician:f.technician || '', lang:f.language || '', by:f.completedBy || '',
       faultNoNote:[r.faultNoNeedsLetter ? 'الحرف الأخير في رقم الفولت محتاج تأكيد' : '',
         r.merchantIdUnclear ? 'رقم التاجر محتاج مراجعة' : '',
+        (f.merchantId && !/^\d{8,9}$/.test(String(f.merchantId).replace(/\s+/g,''))) ? 'رقم التاجر مش ٩ أرقام — راجعه قبل الحفظ' : '',
+        r.faultGuessed ? 'رقم الفولت متخمّن من نص الصورة — راجعه' : '',
+        r.bankGuessed ? 'البنك متخمّن من الصورة — راجعه' : '',
         r.completedByUnclear ? '«خلصه» محتاج تأكيد (m ولا rn)' : ''].filter(Boolean).join(' · '), place:f.merchantLocation || f.merchantLocationAr || '', notes:notes.join(' · '), date:dt.date || prev.date || selDay(), at:dt.at || '' };
   }
 
@@ -6907,6 +6910,9 @@
         '<label class="qk-f"><span>البنك</span>' +
           '<input class="in" id="qk-bank" value="' + esc(d.bank || '') + '" placeholder="CBK" autocomplete="off"></label>' +
       '</div>' +
+      '<label class="qk-f"><span>رقم التاجر</span>' +
+        '<input class="in' + (S.quickErrField === 'merchant' ? ' bad' : '') + '" id="qk-merchant" dir="ltr" inputmode="numeric" value="' + esc(d.merchantNo || '') + '" placeholder="137678001" autocomplete="off"></label>' +
+      '<div class="qk-err" id="qk-merchant-err">' + esc(S.quickErrField === 'merchant' ? (S.quickErr || '') : '') + '</div>' +
       '<div class="qk-err" id="qk-term-err">' + esc(S.quickErrField === 'terminal' ? (S.quickErr || '') : '') + '</div>' +
       '<div class="qk-from" id="qk-from"' + (d.fromHistory ? '' : ' hidden') + '>' + esc(d.fromHistory || '') + '</div>' +
       '<div class="qk-row">' +
@@ -10424,6 +10430,15 @@
       var qBankEl = document.getElementById('qk-bank');
       var qTerm = qTermEl ? qTermEl.value.trim() : (qd.terminals || '');
       var qBank = qBankEl ? qBankEl.value.trim() : (qd.bank || '');
+      var qMerchEl = document.getElementById('qk-merchant');
+      var qMerch = (qMerchEl ? qMerchEl.value : (qd.merchantNo || '')).replace(/\s+/g, '');
+      if (qMerch && !/^\d{8,9}$/.test(qMerch)) {
+        S.quickErrField = 'merchant';
+        S.quickErr = 'رقم التاجر لازم ٩ أرقام زي 137678001 — اللي مكتوب ' + qMerch + ' (' + qMerch.length + ' رقم). راجعه من الورقة.';
+        render();
+        var qmEl = document.getElementById('qk-merchant'); if (qmEl) { qmEl.scrollIntoView({block:'center'}); qmEl.focus(); }
+        return;
+      }
       if (qd.photo) {
         var termsPhoto = termList({ terminals: qTerm });
         if (!termsPhoto.length) { photoQuickError('terminal','رقم الجهاز ناقص. اكتبه من خانة Terminal IDs أو اختار صورة أوضح.'); return; }
@@ -10458,7 +10473,7 @@
         issue: qd.issue || '',
         opStatus: qd.opStatus || '',
         caller: qd.caller || '',
-        merchantNo: qd.merchantNo || '',
+        merchantNo: qMerch || qd.merchantNo || '',
         bank: qBank,
         terminalType: qd.terminalType || '',
         technician: qd.technician || '',
