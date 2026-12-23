@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 18:50:29 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 18:52:16 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -240,6 +240,17 @@
     // «بعت اللوكيشن» بتظهر لما تكون دي آخر نتيجة اتعملت، مش تاريخ قديم
     if (lastK === 'loc') parts.push('بعت اللوكيشن');
     return parts;
+  }
+
+  // ملاحظة صغيرة على الكارت لما يتواصل واتساب: «واتساب ٦:٤٩ م»
+  function logWhatsApp(id) {
+    var it = S.items.filter(function (x) { return x.id === id; })[0];
+    if (!it) return;
+    var list = logList(it).slice();
+    var lastL = list[list.length - 1];
+    if (lastL && String(lastL.text || '').indexOf('واتساب') === 0 && Date.now() - Number(lastL.at || 0) < 60000) return;
+    list.push({ id: uid(), at: Date.now(), text: 'واتساب ' + fmtClock(Date.now()) });
+    updateItem(id, { logs: list }).then(function () { render(); }).catch(function () {});
   }
 
   function bumpContact(id, k) {
@@ -8674,6 +8685,7 @@
           (termList(it).length > 1 || rawKindOf(it) === 'new' ? '<span class="stchip s-dev">' + devWord(termList(it).length) + '</span>' : '') +
           (logList(it).length ? '<span class="stchip s-log">' + (logList(it).length === 1 ? 'ملاحظة' : logList(it).length + ' ملاحظات') + '</span>' : '') +
           ((it.phones || []).length ? '<span class="stchip s-tel"><bdi dir="ltr">' + esc(it.phones[0]) + '</bdi>' + ((it.phones || []).length > 1 ? ' +' + (it.phones.length - 1) : '') + '</span>' : '') +
+          (waHref((it.phones || [])[0], it) ? '<span class="stchip s-wa-face" data-act="wa-card" data-id="' + esc(it.id) + '" role="link" tabindex="0" aria-label="فتح واتساب على رقم الكارت" title="واتساب">' + WA_SVG + ' واتساب</span>' : '') +
           (contactOf(it, 'calls').n ? '<span class="stchip s-call">اتصال ' + arDigits(contactOf(it, 'calls').n) + '</span>' : '') +
           (contactOf(it, 'wa').n ? '<span class="stchip s-wa">واتساب ' + arDigits(contactOf(it, 'wa').n) + '</span>' : '') +
           bankChipOf(it.bank) +
@@ -8957,6 +8969,7 @@
     var dirty = !!draftPatch(it);
     var notes = v.notes || '';
     var h = '<div class="panel">' +
+      '<div class="panel-top"><button class="mini-edit" data-act="edit" data-id="' + esc(it.id) + '" type="button">تعديل البيانات</button></div>' +
       cardCoHtml(it) +
       cardTermsHtml(it) +
       proofCardHtml(it) +
@@ -9087,7 +9100,6 @@
     }
     h += '<div class="panel-a">' +
       '<button class="lnk" data-act="copy-volt-link" data-id="' + esc(it.id) + '" type="button">نسخ لينك الفولت</button>' +
-      '<button class="lnk" data-act="edit" data-id="' + esc(it.id) + '" type="button">تعديل البيانات</button>' +
       '<button class="lnk danger" data-act="del" data-id="' + esc(it.id) + '" type="button">حذف الشركة</button>' +
     '</div>';
     return h + '</div>';
@@ -9929,11 +9941,25 @@
       } else {
         // واتساب بيفتح تاب تاني والصفحة بتفضل، فالعدّاد يتسجل على طول
         bumpContact(cid, ck);
+        if (ck === 'wa') logWhatsApp(cid);
       }
     }
     var t = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!t) return;
     var act = t.getAttribute('data-act');
+    if (act === 'wa-card') {
+      var wid = t.getAttribute('data-id');
+      var wit = S.items.filter(function (x) { return x.id === wid; })[0];
+      if (!wit) return;
+      var whref = waHref((wit.phones || [])[0], wit);
+      if (!whref) return;
+      e.preventDefault();
+      e.stopPropagation();
+      bumpContact(wid, 'wa');
+      logWhatsApp(wid);
+      try { window.open(whref, '_blank', 'noopener'); } catch (errW) {}
+      return;
+    }
     if (act === 'out') {
       var oid = t.getAttribute('data-id'), ok = t.getAttribute('data-out');
       var oit = S.items.filter(function (x) { return x.id === oid; })[0];
