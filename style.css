@@ -2745,3 +2745,6 @@ body.dark .rem22-n{color:#dfd4ee}
 .card-note textarea{width:100%;min-height:46px;padding:11px 12px 18px;border-radius:13px;border:1.5px solid #d7e3dc;
   font-family:inherit;font-size:14px;resize:vertical;background:#fffdf6;color:#14352a}
 .card-note-hint{position:absolute;inset-inline-start:10px;bottom:6px;font-size:10.5px;color:#7b8b83}
+
+.cch.cch-d{background:#f6f4ea;border-color:#e3dcc2;color:#6b5a15}
+.cch.cch-c{background:#fdf3e6;border-color:#f0d9b5;color:#8a5a15}
