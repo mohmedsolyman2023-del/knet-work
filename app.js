@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 22:31:03 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 22:32:01 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -8008,7 +8008,7 @@
     var typeParts = parts.filter(function (p) { return !p.status; });
     // الإجمالي = كل اللي اتسجل النهاردة: الأنواع + التحويل + الكنسل + الترحيل
     var grandN = dsp.grand || 0;
-    var comp = parts.filter(function (p) { return p.n; }).map(function (p) {
+    var comp = parts.filter(function (p) { return p.n && !p.status; }).map(function (p) {
       return arDigits(p.n) + ' ' + (p.key === 'new' ? 'تراكيب' : p.label);
     }).join(' \u00b7 ');
     var leftLines = typeParts.filter(function (p) { return p.leftN; }).map(function (p) {
