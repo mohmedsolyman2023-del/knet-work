@@ -754,13 +754,13 @@
           if (!parsed.fields.faultNo) {
             var taken = [parsed.fields.merchantId, parsed.fields.contactNumber, parsed.fields.terminalId, parsed.fields.oldTerminalId, parsed.fields.terminalQty]
               .concat(parsed.terminals || []).map(function(x){ return digits(String(x || '')).replace(/\s+/g, ''); }).filter(Boolean);
-            var bands = [[0.22, 0.56], [0.34, 0.68]];
+            var bands = [[0.24, 0.42], [0.32, 0.50], [0.40, 0.58]];
             await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_BLOCK, tessedit_char_whitelist: '' });
             for (var bq = 0; bq < bands.length && !parsed.fields.faultNo; bq++) {
               var y0S = Math.round(c.height * bands[bq][0]), y1S = Math.round(c.height * bands[bq][1]);
-              var stripW = Math.round(c.width * 0.55), stripH = Math.max(40, y1S - y0S);
+              var stripW = Math.round(c.width * 0.34), stripH = Math.max(40, y1S - y0S);
               var cS = document.createElement('canvas');
-              cS.width = stripW * 4; cS.height = stripH * 4;
+              cS.width = stripW * 6; cS.height = stripH * 6;
               var gS = cS.getContext('2d'); gS.imageSmoothingQuality = 'high';
               gS.fillStyle = '#fff'; gS.fillRect(0, 0, cS.width, cS.height);
               gS.drawImage(c, 0, y0S, stripW, stripH, 0, 0, cS.width, cS.height);
@@ -786,9 +786,9 @@
               }
               if (wCand) {
                 var wb = wCand.bbox, padW = Math.max(6, Math.round((wb.y1 - wb.y0) * 0.7));
-                var ox = Math.max(0, Math.floor(wb.x0 / 4) - padW), oy = Math.max(0, Math.floor(wb.y0 / 4) + y0S - padW);
-                var ow = Math.min(c.width - ox, Math.ceil((wb.x1 - wb.x0) / 4) + padW * 2);
-                var oh = Math.min(c.height - oy, Math.ceil((wb.y1 - wb.y0) / 4) + padW * 2);
+                var ox = Math.max(0, Math.floor(wb.x0 / 6) - padW), oy = Math.max(0, Math.floor(wb.y0 / 6) + y0S - padW);
+                var ow = Math.min(c.width - ox, Math.ceil((wb.x1 - wb.x0) / 6) + padW * 2);
+                var oh = Math.min(c.height - oy, Math.ceil((wb.y1 - wb.y0) / 6) + padW * 2);
                 if (ow > 8 && oh > 8) {
                   var cW = document.createElement('canvas');
                   cW.width = Math.round(ow * 6); cW.height = Math.round(oh * 6);
