@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-22 19:39:55 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 12:41:58 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -11328,7 +11328,9 @@
         var spP = document.createElement('span');
         spP.className = 'term';
         spP.setAttribute('data-phone', p3);
-        spP.innerHTML = '<bdi dir="ltr"></bdi><button class="term-x" type="button" data-act="phone-del" aria-label="احذف الرقم">\u2715</button>';
+        var curIt = (S.sheet && S.sheet.mode === 'edit')
+          ? (S.items.filter(function (x) { return x.id === S.sheet.id; })[0] || {}) : {};
+        spP.innerHTML = '<bdi dir="ltr"></bdi>' + waBtn(p3, curIt) + '<button class="term-x" type="button" data-act="phone-del" aria-label="احذف الرقم">\u2715</button>';
         spP.querySelector('bdi').textContent = p3;
         hostP.appendChild(spP);
       });
