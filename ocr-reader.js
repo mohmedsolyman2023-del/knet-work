@@ -792,6 +792,8 @@
                 }
               }
               if (refLine) {
+                parsed.refDbg = parsed.refDbg || [];
+                parsed.refDbg.push({ b: bq, line: String(refLine.text || '').slice(0, 30) });
                 var lw = refLine.words, lb = lw[0].bbox;
                 var bx0 = lb.x0, bx1 = lb.x1, by0 = lb.y0, by1 = lb.y1;
                 for (var lwi = 1; lwi < lw.length; lwi++) {
