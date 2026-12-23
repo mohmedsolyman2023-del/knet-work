@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 22:37:19 · نسخة محلية';
+  var BUILD = 'build 2026-12-23 22:40:00 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -9021,11 +9021,7 @@
             (oldTermOf(it) ? '<div class="rpl-old">الجهاز القديم: <bdi dir="ltr">' + esc(oldTermOf(it)) + '</bdi></div>' : '') +
             '<button class="rep-btn primary rpl-recv" data-act="rpl-receive" data-id="' + esc(it.id) + '" type="button">استلمت الجهاز القديم</button>' +
             '<div class="rpl-hint">الكارت ده استبدال — لازم تأكد إن الجهاز القديم رجع لك قبل ما تقفله.</div>' +
-          '</div>')) + '</div>' : '') +
-      '<details class="kv-wrap">' +
-        '<summary class="kv-sum">تفاصيل إضافية (البنك، التاجر، المكان، وقت التسجيل…)</summary>' +
-        dropEmptyKv(viewKv(it)) +
-      '</details>';
+          '</div>')) + '</div>' : '') + dropEmptyKv(viewKv(it));
     if (kindOf(it) === 'new' && dueNote(it)) {
       h += '<div class="due-note">مهلة التركيب: ' + esc(dueNote(it)) +
         (voltRunning(it) ? ' · ' + esc(cdText(it)) : '') + '</div>';
@@ -9125,7 +9121,23 @@
       '<button class="lnk" data-act="copy-volt-link" data-id="' + esc(it.id) + '" type="button">نسخ لينك الفولت</button>' +
       '<button class="lnk danger" data-act="del" data-id="' + esc(it.id) + '" type="button">حذف الشركة</button>' +
     '</div>';
-    return h + '</div>';
+    // الكارت المختصر: الأهم فوق، والباقي جوه «تفاصيل إضافية» مقفولة
+    var body = h.slice('<div class="panel">'.length);
+    var ph0 = (it.phones || [])[0] || '';
+    var waL = waHref(ph0, it), telL = telHref([ph0]);
+    var drN = S.draft[it.id] || {};
+    var noteVal = (drN.notes !== undefined) ? drN.notes : (v.notes || '');
+    var head = '<div class="card-head">' +
+      '<div class="card-acts">' +
+        (waL ? '<a class="card-act ca-wa" href="' + esc(waL) + '" data-ct="wa" data-cid="' + esc(it.id) + '" target="_blank" rel="noopener noreferrer">واتساب</a>' : '') +
+        (telL ? '<a class="card-act ca-tel" href="' + esc(telL) + '" data-ct="call" data-cid="' + esc(it.id) + '">اتصال</a>' : '') +
+        '<button class="card-act ca-done' + (st === 'done' ? ' on' : '') + '" data-act="draft-state" data-id="' + esc(it.id) + '" data-state="done" type="button">تم الإنجاز</button>' +
+        '<button class="card-act ca-edit" data-act="edit" data-id="' + esc(it.id) + '" type="button">تعديل</button>' +
+      '</div>' +
+      '<div class="card-note"><textarea class="in" rows="1" data-draft-notes="' + esc(it.id) + '" data-autosave="' + esc(it.id) + '" placeholder="اكتب ملاحظة… بتتحفظ لوحدها">' + esc(noteVal) + '</textarea>' +
+        '<span class="card-note-hint">بتتحفظ لوحدها</span></div>' +
+    '</div>';
+    return '<div class="panel">' + head + '<details class="kv-wrap"><summary>تفاصيل إضافية (البنك، التاجر، المكان، وقت التسجيل…)</summary>' + body + '</details>' + '</div>';
   }
 
 
@@ -9850,6 +9862,15 @@
       rd.cancelReason = t.value;
       if (S.cancelNeed === rnid && String(t.value).trim()) S.cancelNeed = '';
       return;
+    }
+    var asId = t.getAttribute && t.getAttribute('data-autosave');
+    if (asId) {
+      clearTimeout(S._asT);
+      S._asT = setTimeout(function () {
+        var pan = document.querySelector('.panel');
+        var btn = pan ? pan.querySelector('[data-act="save-draft"][data-id="' + asId + '"]') : null;
+        if (btn) btn.click();
+      }, 900);
     }
     var nid = t.getAttribute('data-draft-notes');
     if (!nid) return;
