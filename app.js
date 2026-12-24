@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-24 15:46:41 · نسخة محلية';
+  var BUILD = 'build 2026-12-24 15:56:12 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -1632,6 +1632,10 @@
       at: /^([01]\d|2[0-3]):[0-5]\d$/.test(String(p.at || '')) ? String(p.at) : ''
     };
     S.notice = '';
+    if (!S.quickDraft.nameAr && S.quickDraft.name) {
+      var sgL = arSuggest({ name: S.quickDraft.name, merchantNo: S.quickDraft.merchantNo, terminals: S.quickDraft.terminals, ref: S.quickDraft.ref });
+      if (sgL.ar) { S.quickDraft.nameAr = sgL.ar; S.quickDraft.nameArSuggested = true; }
+    }
     cleanNewUrl();
     render();
     return true;
@@ -6758,6 +6762,101 @@
     dr.faultNoNote = [dr.faultNoNote, extra.join(' · ')].filter(Boolean).join(' · ');
     return dr;
   }
+  // ---------- اقتراح الاسم العربي من الاسم الإنجليزي ----------
+  var AR_PHRASES = [
+    [/\b(?:heavy\s+and\s+light|light\s+and\s+heavy)\b/gi, 'الخفيفة والثقيلة'],
+    [/\bcar\s+repair\b/gi, 'لتصليح السيارات'],
+    [/\breal\s+estate\b/gi, 'العقارية'],
+    [/\bspare\s+parts\b/gi, 'قطع غيار'],
+    [/\b(?:co|company)\b\.?/gi, 'شركة'],
+    [/\best(?:ablishment)?\b\.?/gi, 'مؤسسة'],
+    [/\bwll\b/gi, 'ذ.م.م'],
+    [/\b(?:trading|trad|trd)\b\.?/gi, 'للتجارة'],
+    [/\bgeneral\b/gi, 'العامة'],
+    [/\b(?:cont|contracting)\b\.?/gi, 'والمقاولات'],
+    [/\bgarage\b/gi, 'كراج'],
+    [/\brestaurant\b/gi, 'مطعم'],
+    [/\bfactory\b/gi, 'مصنع'],
+    [/\b(?:center|centre)\b/gi, 'مركز'],
+    [/\bmarket\b/gi, 'سوق'],
+    [/\bcentral\b/gi, 'المركزي'],
+    [/\bmaintenance\b/gi, 'صيانة'],
+    [/\bequipment\b/gi, 'المعدات'],
+    [/\bdecoration\b/gi, 'للديكور'],
+    [/\bfurniture\b/gi, 'الأثاث'],
+    [/\bfood\b/gi, 'الأغذية'],
+    [/\belectricity\b/gi, 'كهرباء'],
+    [/\bconstruction\b/gi, 'للإنشاءات'],
+    [/\bmetalwork(?:ing)?\b/gi, 'للمعادن'],
+    [/\bservices?\b/gi, 'للخدمات'],
+    [/\b(?:international|intl)\b/gi, 'الدولية'],
+    [/\bblacksmith(?:ing)?\b/gi, 'للحدادة'],
+    [/\bworks\b/gi, 'أعمال'],
+    [/\bcarpentry\b/gi, 'نجارة'],
+    [/\bglass\b/gi, 'الزجاج'],
+    [/\blighting\b/gi, 'للإنارة'],
+    [/\bsale\s+of\b/gi, 'لبيع'],
+    [/\bfor\b/gi, 'لـ']
+  ];
+  var AR_LETTER_PAIRS = [['kh', 'خ'], ['sh', 'ش'], ['th', 'ث'], ['dh', 'ذ'], ['gh', 'غ'], ['ch', 'ش'], ['ph', 'ف'], ['aa', 'ا'], ['ee', 'ي'], ['oo', 'و'], ['ou', 'و']];
+  var AR_LETTERS = { a: 'ا', b: 'ب', c: 'ك', d: 'د', e: 'ي', f: 'ف', g: 'ج', h: 'ه', i: 'ي', j: 'ج', k: 'ك', l: 'ل', m: 'م', n: 'ن', o: 'و', p: 'ب', q: 'ق', r: 'ر', s: 'س', t: 'ت', u: 'و', v: 'ف', w: 'و', x: 'كس', y: 'ي', z: 'ز' };
+  function arTranslit(word) {
+    var w = String(word || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (w.length < 2) return '';
+    var out = '';
+    for (var i = 0; i < w.length;) {
+      var pair = w.slice(i, i + 2), hit = '';
+      for (var k = 0; k < AR_LETTER_PAIRS.length; k++) if (AR_LETTER_PAIRS[k][0] === pair) { hit = AR_LETTER_PAIRS[k][1]; break; }
+      if (hit) { out += hit; i += 2; continue; }
+      out += AR_LETTERS[w.charAt(i)] || '';
+      i++;
+    }
+    return out;
+  }
+  // بيبني اقتراح من الكلمات المعلومة + نقل حرفي لبقية الأسماء
+  function arFromEnglish(nm) {
+    var s = String(nm || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    AR_PHRASES.forEach(function (pr) { s = s.replace(pr[0], ' ' + pr[1] + ' '); });
+    var out = [];
+    s.split(/\s+/).forEach(function (tok) {
+      if (!tok) return;
+      if (/[\u0600-\u06FF]/.test(tok)) { out.push(tok); return; }
+      if (/^[A-Za-z]{3,}$/.test(tok)) { var t = arTranslit(tok); if (t) out.push(t); }
+    });
+    // «شركة/مؤسسة» بتتقدم في الأول زي العربي الطبيعي
+    var legal = out.filter(function (t) { return t === 'شركة' || t === 'مؤسسة' || t === 'ذ.م.م'; });
+    if (legal.length) out = legal.concat(out.filter(function (t) { return legal.indexOf(t) < 0; }));
+    var res = out.join(' ').replace(/\s+/g, ' ').trim();
+    return (res.match(/[\u0600-\u06FF]/g) || []).length >= 4 ? res : '';
+  }
+  // اقتراح: من كارت قديم بنفس التاجر/الجهاز/الفولت الأول، وبعدين من الاسم الإنجليزي
+  function arSuggest(seed) {
+    var mid = normTerm(seed && seed.merchantNo);
+    var fno = normTerm((seed && (seed.faultNo || seed.ref)) || '').toUpperCase();
+    var ts = termList(seed || {}).map(normTerm).filter(Boolean);
+    var key = normName(seed && seed.name);
+    var best = '', bestAt = -1;
+    (S.items || []).forEach(function (x) {
+      if (!x) return;
+      var ar = arNameOf(x);
+      if (!ar) return;
+      var hit = (mid && normTerm(x.merchantNo) === mid) ||
+                (fno && normTerm(x.faultNo || x.ref).toUpperCase() === fno) ||
+                (ts.length && termList(x).map(normTerm).some(function (t) { return ts.indexOf(t) !== -1; })) ||
+                (key && normName(x.merchant) === key);
+      if (!hit) return;
+      var at = Number(x.arrivedAt) || Number(x.createdAt) || 0;
+      if (at >= bestAt) { bestAt = at; best = ar; }
+    });
+    if (best) return { ar: best, src: 'stored' };
+    var guess = arFromEnglish(seed && seed.name);
+    return guess ? { ar: guess, src: 'dict' } : { ar: '', src: '' };
+  }
+  function arSuggestBadge(d) {
+    return (d && d.nameArSuggested) ? ' <span class="ar-sug">اقتراح</span>' : '';
+  }
+
   function rvBadge(d, field) {
     var rv = (d && d.review) || {};
     if (!rv[field]) return '';
@@ -6802,7 +6901,12 @@
         (r.faultNoRef === 'low') ? 'رقم الفولت مقروء بثقة قليلة — راجعه' : '',
         r.bankGuessed ? 'البنك متخمّن من الصورة — راجعه' : '',
         r.completedByUnclear ? '«خلصه» محتاج تأكيد (m ولا rn)' : ''].filter(Boolean).join(' · '), place:f.merchantLocation || f.merchantLocationAr || '', notes:notes.join(' · '), date:dt.date || prev.date || selDay(), at:dt.at || '' };
-    return photoDraftChecked(dr, r);
+    dr = photoDraftChecked(dr, r);
+    if (!dr.nameAr && dr.name) {
+      var sugP = arSuggest({ name: dr.name, merchantNo: dr.merchantNo, terminals: dr.terminals, ref: dr.ref });
+      if (sugP.ar) { dr.nameAr = sugP.ar; dr.nameArSuggested = true; }
+    }
+    return dr;
   }
 
   function isPdfFile(f) { return /pdf/i.test(String((f && f.type) || '')) || /\.pdf$/i.test(String((f && f.name) || '')); }
@@ -7034,7 +7138,7 @@
       '<label class="qk-f"><span>اسم الشركة' + rvBadge(d, 'name') + '</span>' +
         '<input class="in' + (S.quickErr && S.quickErrField !== 'terminal' ? ' bad' : '') + '" id="qk-name" value="' + esc(d.name || '') + '" placeholder="اسم الشركة" autocomplete="off"></label>' +
       '<div class="qk-err" id="qk-err">' + esc(S.quickErrField === 'terminal' ? '' : (S.quickErr || '')) + '</div>' +
-      '<label class="qk-f"><span>الاسم العربي (اختياري)' + rvBadge(d, 'nameAr') + '</span>' +
+      '<label class="qk-f"><span>الاسم العربي (اختياري)' + arSuggestBadge(d) + rvBadge(d, 'nameAr') + '</span>' +
         '<input class="in" id="qk-namear" value="' + esc(d.nameAr || '') + '" placeholder="الاسم العربي" autocomplete="off"></label>' +
       '<div class="qk-row">' +
         '<label class="qk-f"><span>' + (d.photo ? 'أرقام الأجهزة' : 'رقم الجهاز') + '</span>' +
@@ -9807,6 +9911,23 @@
         S.quickErr = ''; S.quickErrField = ''; t.classList.remove('bad');
       }
     }
+    if (field === 'name' && S.quickDraft) {
+      var arEl = document.getElementById('qk-namear');
+      var sug = arSuggest({ name: t.value, merchantNo: (S.quickDraft.merchantNo || ''), terminals: (S.quickDraft.terminals || ''), ref: (S.quickDraft.ref || '') });
+      // الاقتراح بيظهر بس لو الخانة فاضية أو فيها اقتراح قديم — مش فوق حاجة هو كتبها
+      if (sug.ar && arEl && (!arEl.value || S.quickDraft.nameArSuggested)) {
+        arEl.value = sug.ar;
+        S.quickDraft.nameAr = sug.ar;
+        S.quickDraft.nameArSuggested = true;
+        var lbl = arEl.parentNode && arEl.parentNode.querySelector('.ar-sug');
+        if (!lbl && arEl.parentNode) {
+          var sp = document.createElement('span'); sp.className = 'ar-sug'; sp.textContent = 'اقتراح';
+          var head = arEl.parentNode.querySelector('span');
+          if (head) head.appendChild(sp);
+        }
+      }
+    }
+    if (field === 'nameAr' && S.quickDraft) { S.quickDraft.nameArSuggested = false; }
     if (field === 'name' || field === 'bank') {
       if (S.quickDraft) S.quickDraft[field + 'Edited'] = true;
     }
@@ -10662,6 +10783,7 @@
         if (match && qkind !== 'new') { photoQuickError('terminal','فيه جهاز موجود في كارت لنفس الطلب. راجع الكارت الموجود عشان الرقم مايتسجلش مرتين.'); return; }
       }
       if (qd.notes) qnotes.push(qd.notes);
+      if (qd.nameArSuggested && qnameAr) qnotes.push('الاسم العربي مقترح — أكّده');
       var qit = normalize({
         kind: qkind,
         replacement: qkind === 'new' && !!qd.replacement,
