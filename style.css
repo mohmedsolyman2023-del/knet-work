@@ -2765,3 +2765,28 @@ body.dark .rem22-n{color:#dfd4ee}
 .cch.cch-k.k-approve{background:#e6f6f1;border-color:#bfe6da;color:#0d7a63}
 .cch.cch-k.k-remove{background:#fbf1de;border-color:#ecd3ab;color:#8a5a15}
 .cch.cch-s.on{background:#e6f6ee;border-color:#bfe6cf;color:#0b6b3a}
+
+/* علامة «راجعه»: قراءة مش مضمونة من صورة */
+.rv-badge {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 1px 7px;
+  border: 1px solid #b8860b;
+  border-radius: 999px;
+  background: #fff6d9;
+  color: #7a5300;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: middle;
+  cursor: pointer;
+}
+body.dark .rv-badge { background: #3a2f12; color: #f3d79a; border-color: #8a6d1f; }
+.cch-rv {
+  border: 1px solid #b8860b !important;
+  background: #fff6d9 !important;
+  color: #7a5300 !important;
+  font-weight: 700;
+  cursor: pointer;
+}
+body.dark .cch-rv { background: #3a2f12 !important; color: #f3d79a !important; border-color: #8a6d1f !important; }
