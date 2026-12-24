@@ -2790,3 +2790,18 @@ body.dark .rv-badge { background: #3a2f12; color: #f3d79a; border-color: #8a6d1f
   cursor: pointer;
 }
 body.dark .cch-rv { background: #3a2f12 !important; color: #f3d79a !important; border-color: #8a6d1f !important; }
+/* شارة «اقتراح» للاسم العربي */
+.ar-sug {
+  display: inline-block;
+  margin-inline-start: 6px;
+  padding: 1px 7px;
+  border: 1px dashed #6f8f7a;
+  border-radius: 999px;
+  background: #eef5ef;
+  color: #2f5741;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+body.dark .ar-sug { background: #22322a; color: #bfe0cb; border-color: #4d6a58; }
