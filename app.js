@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-23 22:44:44 · نسخة محلية';
+  var BUILD = 'build 2026-12-24 15:46:41 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2239,6 +2239,10 @@
       var autoNm = nameLookup(it);
       if (autoNm) it.merchant = autoNm;
     }
+    var rvIn = x.review;
+    it.review = (Array.isArray(rvIn) ? rvIn : (typeof rvIn === 'string' ? String(rvIn).split(',') : []))
+      .map(function (k) { return String(k || '').trim(); })
+      .filter(function (k, i, arr) { return RV_KEYS.indexOf(k) >= 0 && arr.indexOf(k) === i; });
     return replacementSafe(it);
   }
 
@@ -3478,6 +3482,7 @@
       (t.length ? '<span class="cch cch-t" dir="ltr">' + esc(t[0]) + (t.length > 1 ? ' +' + (t.length - 1) : '') + '</span>' : '') +
       (it.date ? '<span class="cch cch-d">مسجل ' + esc(fmtDayShort(String(it.date).slice(0, 10))) + '</span>' : '') +
       ((it.carriedFrom || it.deferFrom) ? '<span class="cch cch-c">مرحّل من ' + esc(fmtDayShort(String(it.carriedFrom || it.deferFrom).slice(0, 10))) + '</span>' : '') +
+      ((it.review && it.review.length) ? '<button class="cch cch-rv" data-act="rv-clear" data-id="' + esc(it.id) + '" type="button">راجعه</button>' : '') +
       '</div>';
     return out;
   }
@@ -6672,6 +6677,97 @@
     S.quickPhoto = null;
   }
 
+  // ---------- طبقة الثقة: القراءة الضعيفة تتحوّل لخانة فاضية + علامة «راجعه» ----------
+  var RV_BANKS = [
+    ['CBK', /^(?:cbk|commercial bank of kuwait|central bank of kuwait)\b/i],
+    ['KFH', /^(?:kfh|kuwait finance house)\b/i],
+    ['NBK', /^(?:nbk|national bank of kuwait)\b/i],
+    ['GB', /^(?:gb|gulf bank)\b/i],
+    ['ABK', /^(?:abk|ahli united bank|al ahli bank|ahli bank)\b/i],
+    ['KIB', /^(?:kib|kuwait international bank)\b/i],
+    ['QNB', /^(?:qnb|qatar national bank)\b/i],
+    ['BURGAN', /^burgan\b/i],
+    ['BOUBYAN', /^boubyan\b/i],
+    ['WARBA', /^warba\b/i],
+    ['WEYAT', /^wey(?:at|ay)\b/i]
+  ];
+  var RV_KEYS = ['name', 'nameAr', 'bank', 'terminalType', 'phones', 'ref', 'merchantNo'];
+  var RV_LABEL = { name: 'اسم الشركة', nameAr: 'الاسم العربي', bank: 'البنك', terminalType: 'نوع الجهاز', phones: 'التليفون', ref: 'رقم الفولت', merchantNo: 'رقم التاجر' };
+
+  function photoBankCode(v) {
+    var s = String(v || '').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    for (var i = 0; i < RV_BANKS.length; i++) if (RV_BANKS[i][1].test(s)) return RV_BANKS[i][0];
+    return '';
+  }
+  // نص مقروء نضيف؟ حروف من لغة واحدة بس، ومن غير رموز قراءة غلط
+  function photoTextOk(v, lang) {
+    var s = String(v || '').trim();
+    if (!s) return false;
+    var latin = (s.match(/[A-Za-z]/g) || []).length;
+    var arabic = (s.match(/[\u0600-\u06FF]/g) || []).length;
+    var bad = (s.match(/[^\p{L}\p{N} .,&'\u2019\/:\-]/gu) || []).length;
+    if (bad) return false;
+    if (lang === 'en') return latin >= 3 && arabic === 0;
+    return arabic >= 3 && latin === 0;
+  }
+  // بترجع القيم النضيفة + اللي محتاج مراجعة
+  function photoFieldCheck(d, r) {
+    var conf = (r && r.conf) || {};
+    var MINC = 70;
+    var out = {
+      name: String(d.name || ''), nameAr: String(d.nameAr || ''),
+      bank: String(d.bank || ''), terminalType: String(d.terminalType || ''),
+      phones: String(d.phones || ''), review: {}, cleared: {}
+    };
+    if (out.name && (!photoTextOk(out.name, 'en') || Number(conf.merchantName || 0) < MINC)) {
+      out.cleared.name = out.name; out.name = ''; out.review.name = 1;
+    }
+    if (out.nameAr && (!photoTextOk(out.nameAr, 'ar') || Number(conf.merchantNameAr || 0) < MINC)) {
+      out.cleared.nameAr = out.nameAr; out.nameAr = ''; out.review.nameAr = 1;
+    }
+    if (out.bank) {
+      var bc = photoBankCode(out.bank);
+      if (bc) out.bank = bc;
+      else { out.cleared.bank = out.bank; out.bank = ''; out.review.bank = 1; }
+    }
+    if (out.terminalType) {
+      var tt = String(out.terminalType).replace(/\s+/g, ' ').trim();
+      var ttOk = /^[A-Za-z][A-Za-z0-9]*(?:[ \-][A-Za-z0-9]+){0,3}$/.test(tt);
+      if (!ttOk) { out.cleared.terminalType = tt; out.terminalType = ''; out.review.terminalType = 1; }
+    }
+    if (out.phones) {
+      var pd = String(out.phones).replace(/\D/g, '');
+      if (!/^(?:[569]\d{7}|[124]\d{7})$/.test(pd)) { out.cleared.phones = out.phones; out.phones = ''; }
+      out.review.phones = 1;
+    }
+    if (String(d.ref || d.faultNo || '').trim()) out.review.ref = 1;
+    return out;
+  }
+  function photoDraftChecked(dr, r) {
+    var q = photoFieldCheck(dr, r);
+    dr.name = q.name; dr.nameAr = q.nameAr; dr.bank = q.bank; dr.phones = q.phones; dr.terminalType = q.terminalType;
+    dr.review = q.review;
+    var extra = [];
+    if (q.review.name) extra.push('اسم الشركة مش مقروء نضيف — سيبته فاضي');
+    if (q.review.nameAr) extra.push('الاسم العربي مش مقروء نضيف — سيبته فاضي');
+    if (q.review.bank) extra.push('البنك مش مقروء نضيف — سيبته فاضي');
+    if (q.review.terminalType) extra.push('نوع الجهاز مش مقروء نضيف — سيبته فاضي');
+    if (q.review.phones) extra.push('التليفون راجعه');
+    if (q.review.ref) extra.push('رقم الفولت راجعه');
+    dr.faultNoNote = [dr.faultNoNote, extra.join(' · ')].filter(Boolean).join(' · ');
+    return dr;
+  }
+  function rvBadge(d, field) {
+    var rv = (d && d.review) || {};
+    if (!rv[field]) return '';
+    return ' <button class="rv-badge" data-act="rv-ok" data-rv="' + field + '" type="button" title="دوس لما تتأكد من الصورة">راجعه</button>';
+  }
+  function rvListOf(d) {
+    var rv = (d && d.review) || {};
+    return RV_KEYS.filter(function (k) { return !!rv[k]; });
+  }
+
   function photoDraft(r, prev) {
     var f = r.fields;
     // التليفون واللغة ممكن يلزقوا في اسم المتصل — نفصلهم
@@ -6694,7 +6790,7 @@
     if (f.spareParts) notes.push('قطع الغيار: ' + f.spareParts);
     var approved = /^(APPROVED|تمت الموافقة)$/i.test(String(f.opStatus || '').trim());
     var kind = approved ? 'approve' : knetKindOf({ faultDesc:f.faultDesc, faultType:f.faultType, requestType:f.requestType, raw:r.raw });
-    return { photo:true, knet:true, kind:kind, kindEdited:true, nameEdited:true, bankEdited:true,
+    var dr = { photo:true, knet:true, kind:kind, kindEdited:true, nameEdited:true, bankEdited:true,
       name:f.merchantName || '', nameAr:f.merchantNameAr && f.merchantNameAr !== f.merchantName ? f.merchantNameAr : '', ref:f.faultNo || '', faultNo:f.faultNo || '', terminals:r.terminals.join(', '),
       bank:f.sponsorBank || '', phones:cleanPhones(phone), issue:f.faultType || f.faultDesc || '',
       opStatus:f.opStatus || '', caller:caller, merchantNo:f.merchantId || '', terminalType:f.terminalType || '',
@@ -6706,6 +6802,7 @@
         (r.faultNoRef === 'low') ? 'رقم الفولت مقروء بثقة قليلة — راجعه' : '',
         r.bankGuessed ? 'البنك متخمّن من الصورة — راجعه' : '',
         r.completedByUnclear ? '«خلصه» محتاج تأكيد (m ولا rn)' : ''].filter(Boolean).join(' · '), place:f.merchantLocation || f.merchantLocationAr || '', notes:notes.join(' · '), date:dt.date || prev.date || selDay(), at:dt.at || '' };
+    return photoDraftChecked(dr, r);
   }
 
   function isPdfFile(f) { return /pdf/i.test(String((f && f.type) || '')) || /\.pdf$/i.test(String((f && f.name) || '')); }
@@ -6850,6 +6947,8 @@
     if (!String(d.terminalType || '').trim()) miss.push('نوع الجهاز');
     if (terms.length && miss.length) return 'قريت الجهاز ' + terms.join(' و') + '، بس ' + miss.join('، ') + (miss.length > 1 ? ' مش واضحين' : ' مش واضح') + ' في الصورة. ' + (miss.length > 1 ? 'اكتبهم' : 'اكتبه') + ' قبل الحفظ.';
     if (miss.length) return (miss.length > 1 ? 'مش واضحين في الصورة: ' : 'مش واضح في الصورة: ') + miss.join('، ') + '. ' + (miss.length > 1 ? 'اكتبهم' : 'اكتبه') + ' قبل الحفظ.';
+    var rvl = rvListOf(d);
+    if (rvl.length) return 'محتاج تأكيد من الصورة: ' + rvl.map(function (k) { return RV_LABEL[k] || k; }).join('، ') + '.';
     return v.uncertain ? 'بعض الحروف أو الأرقام مش واضحة. قارنها بالصورة قبل الحفظ.' : 'راجع اسم الشركة والأرقام والنوع قبل الحفظ.';
   }
 
@@ -6932,26 +7031,26 @@
       '<div class="qk-kinds">' + kindBtns + '</div>' +
       (d.photo ? '<div class="kp-review-actions"><button class="rep-btn primary" data-act="quick-save" type="button"' + (photoBusy ? ' disabled' : '') + '>احفظ الكارت</button><button class="rep-btn" data-act="photo-fix" type="button">عدّل البيانات</button></div>' : '') +
       '<label class="rpl-option" id="quick-replacement"' + (kind === 'new' ? '' : ' hidden') + '><input type="checkbox" id="qk-replacement"' + (d.replacement ? ' checked' : '') + '>تبديل جهاز</label>' +
-      '<label class="qk-f"><span>اسم الشركة</span>' +
+      '<label class="qk-f"><span>اسم الشركة' + rvBadge(d, 'name') + '</span>' +
         '<input class="in' + (S.quickErr && S.quickErrField !== 'terminal' ? ' bad' : '') + '" id="qk-name" value="' + esc(d.name || '') + '" placeholder="اسم الشركة" autocomplete="off"></label>' +
       '<div class="qk-err" id="qk-err">' + esc(S.quickErrField === 'terminal' ? '' : (S.quickErr || '')) + '</div>' +
-      '<label class="qk-f"><span>الاسم العربي (اختياري)</span>' +
+      '<label class="qk-f"><span>الاسم العربي (اختياري)' + rvBadge(d, 'nameAr') + '</span>' +
         '<input class="in" id="qk-namear" value="' + esc(d.nameAr || '') + '" placeholder="الاسم العربي" autocomplete="off"></label>' +
       '<div class="qk-row">' +
         '<label class="qk-f"><span>' + (d.photo ? 'أرقام الأجهزة' : 'رقم الجهاز') + '</span>' +
           '<input class="in' + (S.quickErrField === 'terminal' ? ' bad' : '') + '" aria-describedby="qk-term-err" id="qk-term" dir="ltr" inputmode="' + (d.photo ? 'text' : 'numeric') + '" value="' + esc(d.terminals || '') + '" placeholder="26253801" autocomplete="off"></label>' +
-        '<label class="qk-f"><span>البنك</span>' +
+        '<label class="qk-f"><span>البنك' + rvBadge(d, 'bank') + '</span>' +
           '<input class="in" id="qk-bank" value="' + esc(d.bank || '') + '" placeholder="CBK" autocomplete="off"></label>' +
       '</div>' +
-      '<label class="qk-f"><span>رقم التاجر</span>' +
+      '<label class="qk-f"><span>رقم التاجر' + rvBadge(d, 'merchantNo') + '</span>' +
         '<input class="in' + (S.quickErrField === 'merchant' ? ' bad' : '') + '" id="qk-merchant" dir="ltr" inputmode="numeric" value="' + esc(d.merchantNo || '') + '" placeholder="137678001" autocomplete="off"></label>' +
       '<div class="qk-err" id="qk-merchant-err">' + esc(S.quickErrField === 'merchant' ? (S.quickErr || '') : '') + '</div>' +
       '<div class="qk-err" id="qk-term-err">' + esc(S.quickErrField === 'terminal' ? (S.quickErr || '') : '') + '</div>' +
       '<div class="qk-from" id="qk-from"' + (d.fromHistory ? '' : ' hidden') + '>' + esc(d.fromHistory || '') + '</div>' +
       '<div class="qk-row">' +
-        '<label class="qk-f"><span>رقم الفولت / المرجع</span>' +
+        '<label class="qk-f"><span>رقم الفولت / المرجع' + rvBadge(d, 'ref') + '</span>' +
           '<input class="in" id="qk-ref" dir="ltr" value="' + esc(d.ref || '') + '" placeholder="26009528K" autocomplete="off"></label>' +
-        '<label class="qk-f"><span>التليفون</span>' +
+        '<label class="qk-f"><span>التليفون' + rvBadge(d, 'phones') + '</span>' +
           '<input class="in" id="qk-phone" dir="ltr" inputmode="tel" value="' + esc(d.phones || '') + '" placeholder="6xxxxxxx" autocomplete="off"></label>' +
       '</div>' +
       '<label class="qk-f"><span>التاريخ</span>' +
@@ -9694,6 +9793,11 @@
     var qFields = {'qk-name':'name','qk-namear':'nameAr','qk-bank':'bank','qk-phone':'phones','qk-ref':'ref','qk-date':'date','qk-term':'terminals'};
     var field = qFields[t.id];
     if (field && S.quickDraft) S.quickDraft[field] = t.value;
+    if (field && S.quickDraft && S.quickDraft.review && S.quickDraft.review[field]) {
+      delete S.quickDraft.review[field];
+      var rvB = document.querySelector('.rv-badge[data-rv="' + field + '"]');
+      if (rvB) rvB.parentNode.removeChild(rvB);
+    }
     if (S.quickPhoto && S.quickPhoto.status === 'ready' && (field === 'name' || field === 'terminals')) {
       var kpStatus = document.getElementById('kp-status');
       if (kpStatus) kpStatus.textContent = quickPhotoMessage(S.quickDraft || {},S.quickPhoto);
@@ -10489,6 +10593,22 @@
       } else done(false);
       return;
     }
+    if (act === 'rv-ok') {
+      var rvk = t.getAttribute('data-rv');
+      if (S.quickDraft && S.quickDraft.review && rvk) { delete S.quickDraft.review[rvk]; render(); }
+      return;
+    }
+    if (act === 'rv-clear') {
+      var rvId = t.getAttribute('data-id');
+      var rvIt = (S.items || []).filter(function (x) { return x.id === rvId; })[0];
+      if (!rvIt) return;
+      if (!confirm('اتأكدت من الأرقام المكتوبة في الكارت ده؟')) return;
+      rvIt.review = [];
+      rvIt.reviewedAt = Date.now();
+      commit(S.items.slice());
+      render();
+      return;
+    }
     if (act === 'quick-save') {
       if (S.quickPhoto && S.quickPhoto.status === 'reading') return;
       var gv = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
@@ -10565,7 +10685,11 @@
         technician: qd.technician || '',
         lang: qd.lang || '',
         by: qd.by || '',
-        place: qd.place || ''
+        place: qd.place || '',
+        review: rvListOf(qd).filter(function (k) {
+          var vv = { name: qname, nameAr: qnameAr, bank: qBank, phones: qph, ref: qref, merchantNo: qMerch, terminalType: qd.terminalType }[k];
+          return !!String(vv || '').trim();
+        })
       }, qdate);
       if (openInstallationAppend(qit,'quick')) return;
       S.quickOpen = false;
