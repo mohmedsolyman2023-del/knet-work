@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-24 15:56:12 · نسخة محلية';
+  var BUILD = 'build 2026-12-24 18:23:19 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -3003,7 +3003,7 @@
   }
 
   function openCountFor(tabKey) {
-    if (tabKey === 'defer') return deferredList().length;
+    if (tabKey === 'defer') return deferredListFor(selDay()).length;
     // العدّاد = عدد الكروت اللي التاب بيعرضها فعلاً لنفس اليوم
     var dsel = selDay();
     var list = (S.items || []).filter(function (it) {
@@ -4951,6 +4951,19 @@
     return !!(it && (it.state === 'done' || it.state === 'cancel' || it.transfer));
   }
 
+  // يوم الترحيل: اليوم اللي الكارت اترحّل فيه. الترحيل بيتحسب على اليوم ده،
+  // والكارت نفسه بيظهر جاهز في قائمة اليوم اللي راح له أول ما اليوم يتقلب.
+  function deferDayOf(it) {
+    if (!it) return '';
+    var at = Number(it.deferredAt) || 0;
+    if (at) { var d = isoDateKwt(at); if (d) return d; }
+    return String(it.deferFrom || it.date || '').slice(0, 10);
+  }
+  function deferredListFor(iso) {
+    var d0 = String(iso || '');
+    return deferredList().filter(function (it) { return deferDayOf(it) === d0; });
+  }
+
   function deferredList() {
     return (S.items || []).filter(isDeferred).filter(function (it) { return !deferFinished(it); })
       .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
@@ -5565,11 +5578,12 @@
   }
 
   function viewDeferred() {
-    var list = deferredList();
+    var dsel = selDay();
+    var list = deferredListFor(dsel);
     var h = '<section class="mrep"><div class="mrep-bar"><div class="mrep-t">مرحّل</div>' +
       (list.length ? '<div class="mrep-n">' + arDigits(cardCount(list)) + '</div>' : '') + '</div>';
     if (!list.length) {
-      h += '<div class="mrep-empty">' + (deferredDoneList().length ? 'مفيش كروت مترحّلة لسه مخلصتش' : 'مفيش كروت مترحّلة') + '</div>';
+      h += '<div class="mrep-empty">' + (deferredDoneList().length ? 'مفيش ترحيل في اليوم ده — اللي اترحّل قبل كده خلص' : 'مفيش ترحيل في اليوم ده') + '</div>';
       return h + deferDoneHtml() + '</section>';
     }
     var byDay = {}, order = [];
