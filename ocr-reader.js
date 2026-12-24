@@ -118,7 +118,7 @@
     return out.filter(function(l){return l.s;}).sort(function(a,b){return a.b.y0-b.b.y0 || a.b.x0-b.b.x0;});
   }
   function parse(blocks, width, recovered) {
-    var lines=linesFromBlocks(blocks), f={}, allTerms=[], low=false, bankGuessed=false, faultGuessed=false;
+    var lines=linesFromBlocks(blocks), f={}, allTerms=[], low=false, bankGuessed=false, faultGuessed=false, conf={};
     var anchors=lines.filter(function(l){l.label=label(l.s);return l.label;});
     var printed=[];
     var maxX=Math.max(24,width*.065);
@@ -222,6 +222,7 @@
       value = trimPunct(value);
       if(['faultNo','merchantId','contactNumber','dateReported','oldTerminalId'].indexOf(key)>=0) value=digits(value);
       (f[key] || (f[key]=[])).push(value);
+      conf[key]=Math.max(Number(conf[key])||0, Number(candidates[0]&&candidates[0].c)||0);
       if(['faultNo','merchantName'].indexOf(key)>=0 && candidates[0].c<75) low=true;
     });
     if (recovered && recovered.length && !(f.merchantName && f.merchantName.length)) f.merchantName=recovered.slice();
@@ -288,7 +289,7 @@
     var printedTerm = printed.length && anchors.some(function(l){return l.label.key==='terminalQty';}) && lines.find(function(l){return /^terminal\s+(?:a|l[do]s?|1[do]s?)$/i.test(l.s);});
     if (!termHeads.length && printedTerm) termHeads.push(printedTerm);
     return { fields:fields, terminals:terminals, ambiguous:ambiguous, uncertain:low, printed:printed, termHeads:termHeads, terminalExclusions:terminalExclusions,
-      bankGuessed:bankGuessed, faultGuessed:faultGuessed };
+      bankGuessed:bankGuessed, faultGuessed:faultGuessed, conf:conf };
   }
   function normName(x) {
     return String(x || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -506,6 +507,12 @@
     if (extra.raw) base.raw = String(base.raw || '') + '\n' + String(extra.raw || '');
     // التمريرات الإضافية (شريط مقصوص/معكوس) بتبقى مشوّشة — ما تورّثش حكم «أكتر من شركة»
     // من تمريرة ثانوية؛ الحكم بيتاخد من القراءة الأساسية بس.
+    if (extra.conf) {
+      base.conf = base.conf || {};
+      Object.keys(extra.conf).forEach(function (k) {
+        base.conf[k] = Math.max(Number(base.conf[k]) || 0, Number(extra.conf[k]) || 0);
+      });
+    }
     if (extra.bankGuessed) base.bankGuessed = true;
     if (extra.faultGuessed) base.faultGuessed = true;
     if (extra.uncertain) base.uncertain = true;
