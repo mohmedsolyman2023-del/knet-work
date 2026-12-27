@@ -708,6 +708,12 @@
         var fm2 = String(parsed.raw || '').match(fnRe);
         if (fm2) { parsed.fields.faultNo = parsed.fields.faultNo + 'I'; parsed.uncertain = true; }
       }
+      // رقم مرجع مقطوع (كله أرقام وأقل من ٦) = قراءة ناقصة: نشيله ونخلي مسار الخانة يشتغل
+      if (parsed.fields.faultNo && /^\d{1,5}$/.test(String(parsed.fields.faultNo))) {
+        delete parsed.fields.faultNo;
+        parsed.faultNoShort = true;
+        parsed.uncertain = true;
+      }
       // (هـ) رقم الفولت (Ref No.): خانة صغيرة على الفورم — نقصّها ونكبّرها ونقراها لوحدها
       if (!parsed.fields.faultNo) {
         try {
@@ -739,17 +745,37 @@
               gR.fillStyle = '#fff'; gR.fillRect(0, 0, cR.width, cR.height);
               gR.drawImage(c, B.x, B.y, bw2, bh2, 0, 0, cR.width, cR.height);
               var rR = await w.recognize(cR, {});
-              cR.width = cR.height = 1;
               var txtR = digits(clean((rR.data && rR.data.text) || '')).replace(/\s+/g, '')
                 .replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
               var confR = Number((rR.data && rR.data.confidence) || 0);
               var mR = txtR.match(/(\d{5,10})\s*([A-Za-z])?/);
-              if (mR) bestRef = { v: mR[1] + (mR[2] ? (/[1lI]/.test(mR[2]) ? 'I' : mR[2].toUpperCase()) : ''), conf: confR };
+              var vPlain = mR ? (mR[1] + (mR[2] ? (/[1lI]/.test(mR[2]) ? 'I' : mR[2].toUpperCase()) : '')) : '';
+              // نسخة أبيض/أسود من نفس القصّة: الخط الرمادي الخفيف بيتقرا أوضح بعد التحديد
+              var vBin = '', confBin = 0;
+              try {
+                var imgR = gR.getImageData(0, 0, cR.width, cR.height), dR = imgR.data;
+                for (var piR = 0; piR < dR.length; piR += 4) {
+                  var lumR = dR[piR] * 0.299 + dR[piR + 1] * 0.587 + dR[piR + 2] * 0.114;
+                  var bR = lumR < 150 ? 0 : 255;
+                  dR[piR] = dR[piR + 1] = dR[piR + 2] = bR; dR[piR + 3] = 255;
+                }
+                gR.putImageData(imgR, 0, 0);
+                var rR2 = await w.recognize(cR, {});
+                var txtR2 = digits(clean((rR2.data && rR2.data.text) || '')).replace(/\s+/g, '')
+                  .replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1');
+                confBin = Number((rR2.data && rR2.data.confidence) || 0);
+                var mR2 = txtR2.match(/(\d{5,10})\s*([A-Za-z])?/);
+                if (mR2) vBin = mR2[1] + (mR2[2] ? (/[1lI]/.test(mR2[2]) ? 'I' : mR2[2].toUpperCase()) : '');
+              } catch (eBin) {}
+              cR.width = cR.height = 1;
+              if (vPlain && vBin && vPlain === vBin) bestRef = { v: vPlain, conf: Math.max(confR, confBin), agree: true };
+              else if (vBin && (!vPlain || vBin.length > vPlain.length)) bestRef = { v: vBin, conf: confBin, agree: false };
+              else if (vPlain) bestRef = { v: vPlain, conf: confR, agree: false };
             }
             if (bestRef && bestRef.v) {
               parsed.fields.faultNo = bestRef.v;
-              parsed.faultNoRef = bestRef.conf >= 65 ? 'read' : 'low';
-              if (bestRef.conf < 65) parsed.uncertain = true;
+              parsed.faultNoRef = (bestRef.conf >= 65 && bestRef.agree !== false) ? 'read' : 'low';
+              if (parsed.faultNoRef === 'low') parsed.uncertain = true;
             }
             await w.setParameters({ tessedit_char_whitelist: '', tessedit_pageseg_mode: t.PSM.SPARSE_TEXT });
           }
@@ -843,6 +869,47 @@
           }
         } catch (eRef) {}
       }
+      // (و) صف أرقام الأجهزة: لو الطلب أكتر من جهاز واتقرا واحد بس، نقرا الشريط كله كمجموعة
+      try {
+        var qtyN = Number(digits(String(parsed.fields.terminalQty || ''))) || 0;
+        if (qtyN > 1 && (parsed.terminals || []).length < qtyN) {
+          var headT = (parsed.termHeads || [])[0];
+          if (headT && headT.b) {
+            var rowHT = Math.max(12, headT.b.y1 - headT.b.y0);
+            var bxT = Math.max(0, headT.b.x0 + (headT.b.x1 - headT.b.x0) * 0.3);
+            var byT = Math.max(0, headT.b.y0 - rowHT * 0.6);
+            var bwT = Math.min(c.width - bxT, Math.max(c.width * 0.3, rowHT * 14));
+            var bhT = Math.min(c.height - byT, rowHT * 4.5);
+            if (bwT > 40 && bhT > 20) {
+              var cT = document.createElement('canvas');
+              cT.width = Math.round(bwT * 6); cT.height = Math.round(bhT * 6);
+              var gT = cT.getContext('2d'); gT.imageSmoothingQuality = 'high';
+              gT.fillStyle = '#fff'; gT.fillRect(0, 0, cT.width, cT.height);
+              gT.drawImage(c, bxT, byT, bwT, bhT, 0, 0, cT.width, cT.height);
+              var imgT = gT.getImageData(0, 0, cT.width, cT.height), dT = imgT.data;
+              for (var piT = 0; piT < dT.length; piT += 4) {
+                var lumT = dT[piT] * 0.299 + dT[piT + 1] * 0.587 + dT[piT + 2] * 0.114;
+                var bT = lumT < 150 ? 0 : 255;
+                dT[piT] = dT[piT + 1] = dT[piT + 2] = bT; dT[piT + 3] = 255;
+              }
+              gT.putImageData(imgT, 0, 0);
+              await w.setParameters({ tessedit_pageseg_mode: t.PSM.SPARSE_TEXT, tessedit_char_whitelist: '0123456789 ' });
+              var rT = await w.recognize(cT, {});
+              cT.width = cT.height = 1;
+              await w.setParameters({ tessedit_pageseg_mode: t.PSM.SPARSE_TEXT, tessedit_char_whitelist: '' });
+              var numsT = String((rT.data && rT.data.text) || '').match(/\d{6,12}/g) || [];
+              var exclT = (parsed.terminalExclusions || []).concat([parsed.fields.merchantId, parsed.fields.contactNumber, parsed.fields.faultNo])
+                .map(function (x) { return digits(String(x || '')).replace(/\s+/g, ''); }).filter(Boolean);
+              numsT.forEach(function (n) {
+                if (exclT.indexOf(n) >= 0) return;
+                if ((parsed.terminals || []).indexOf(n) >= 0) return;
+                parsed.terminals.push(n);
+                parsed.uncertain = true;
+              });
+            }
+          }
+        }
+      } catch (eT) {}
       // K في آخر رقم الفولت = نفس الرقم من غيرها (26009528K ≡ 26009528)
       if (parsed.fields.faultNo) parsed.fields.faultNo = String(parsed.fields.faultNo).replace(/\s+/g, '').toUpperCase();
       warmState='ready';
