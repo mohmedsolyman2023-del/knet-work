@@ -728,6 +728,7 @@
             if (refRe.test(sQ) || /^[a-z]{2,4}\s*(?:no\.?|number)\b/i.test(sQ)) refLab = Lref[qr];
           }
           if (refLab) {
+            parsed.refLabelBox = refLab.b;
             var hL = Math.max(9, refLab.b.y1 - refLab.b.y0);
             var tryBoxes = [
               { x: Math.max(0, refLab.b.x0 - hL * 0.3), y: Math.max(0, refLab.b.y1 - hL * 0.25), w: Math.min(c.width, Math.max(6 * hL, hL * 7)), h: hL * 2.4 },
@@ -869,10 +870,49 @@
           }
         } catch (eRef) {}
       }
+      // (ز) لو خانة الـRef لسه فاضية: مسح متعدد (أبيض/أسود) حول الليبل ونقبل بس اتفاق قيمتين
+      if (!parsed.fields.faultNo && parsed.refLabelBox) {
+        try {
+          var rb = parsed.refLabelBox;
+          var hh = Math.max(9, rb.y1 - rb.y0);
+          await w.setParameters({ tessedit_pageseg_mode: t.PSM.SINGLE_LINE, tessedit_char_whitelist: '0123456789' });
+          var votes = {};
+          for (var vy = 0; vy < 4; vy++) {
+            for (var vx = 0; vx < 2; vx++) {
+              var qx = Math.max(0, rb.x0 - hh * (0.2 + vx * 0.5));
+              var qy = Math.max(0, rb.y1 + hh * (-0.2 + vy * 0.7));
+              var qw = Math.min(c.width - qx, Math.max(hh * 5, hh * 7));
+              var qh = Math.min(c.height - qy, hh * 1.6);
+              if (qw < 30 || qh < 8) continue;
+              var cQ = document.createElement('canvas');
+              cQ.width = Math.round(qw * 8); cQ.height = Math.round(qh * 8);
+              var gQ = cQ.getContext('2d'); gQ.imageSmoothingQuality = 'high';
+              gQ.fillStyle = '#fff'; gQ.fillRect(0, 0, cQ.width, cQ.height);
+              gQ.drawImage(c, qx, qy, qw, qh, 0, 0, cQ.width, cQ.height);
+              var imgQ = gQ.getImageData(0, 0, cQ.width, cQ.height), dQ = imgQ.data;
+              for (var piQ = 0; piQ < dQ.length; piQ += 4) {
+                var lumQ = dQ[piQ] * 0.299 + dQ[piQ + 1] * 0.587 + dQ[piQ + 2] * 0.114;
+                var bQ = lumQ < 150 ? 0 : 255;
+                dQ[piQ] = dQ[piQ + 1] = dQ[piQ + 2] = bQ; dQ[piQ + 3] = 255;
+              }
+              gQ.putImageData(imgQ, 0, 0);
+              var rQ = await w.recognize(cQ, {});
+              cQ.width = cQ.height = 1;
+              var tQ = digits(String((rQ.data && rQ.data.text) || '')).replace(/\s+/g, '');
+              var mQ = tQ.match(/^0\d{5}$/);
+              if (mQ) votes[mQ[0]] = (votes[mQ[0]] || 0) + 1;
+            }
+          }
+          var winRef = '', winN = 0;
+          Object.keys(votes).forEach(function (k2) { if (votes[k2] > winN) { winN = votes[k2]; winRef = k2; } });
+          if (winRef && winN >= 2) { parsed.fields.faultNo = winRef; parsed.faultNoRef = 'read'; }
+          await w.setParameters({ tessedit_pageseg_mode: t.PSM.SPARSE_TEXT, tessedit_char_whitelist: '' });
+        } catch (eScan) {}
+      }
       // (و) صف أرقام الأجهزة: لو الطلب أكتر من جهاز واتقرا واحد بس، نقرا الشريط كله كمجموعة
       try {
         var qtyN = Number(digits(String(parsed.fields.terminalQty || ''))) || 0;
-        if (qtyN > 1 && (parsed.terminals || []).length < qtyN) {
+        if ((qtyN > 1 || (parsed.termHeads || []).length) && (parsed.terminals || []).length < Math.max(qtyN, 1) + 2) {
           var headT = (parsed.termHeads || [])[0];
           if (headT && headT.b) {
             var rowHT = Math.max(12, headT.b.y1 - headT.b.y0);
@@ -901,6 +941,8 @@
               var exclT = (parsed.terminalExclusions || []).concat([parsed.fields.merchantId, parsed.fields.contactNumber, parsed.fields.faultNo])
                 .map(function (x) { return digits(String(x || '')).replace(/\s+/g, ''); }).filter(Boolean);
               numsT.forEach(function (n) {
+                // رقم الجهاز الكويتي ٨ أرقام — الأقصر من كده قراءة مقطوعة
+                if (!/^\d{8}$/.test(n)) return;
                 if (exclT.indexOf(n) >= 0) return;
                 if ((parsed.terminals || []).indexOf(n) >= 0) return;
                 parsed.terminals.push(n);
