@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-27 13:48:50 · نسخة محلية';
+  var BUILD = 'build 2026-12-27 13:51:59 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -6925,7 +6925,8 @@
     dr = photoDraftChecked(dr, r);
     if (!dr.nameAr && dr.name && dr.nameTrusted) {
       var sugP = arSuggest({ name: dr.name, merchantNo: dr.merchantNo, terminals: dr.terminals, ref: dr.ref });
-      if (sugP.ar) { dr.nameAr = sugP.ar; dr.nameArSuggested = true; }
+      // من الصورة: نقترح بس من اسم عربي محفوظ لنفس التاجر — مفيش اقتراح من قراءة OCR
+      if (sugP.ar && sugP.src === 'stored') { dr.nameAr = sugP.ar; dr.nameArSuggested = true; }
     }
     return dr;
   }
