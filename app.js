@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-24 18:23:19 · نسخة محلية';
+  var BUILD = 'build 2026-12-27 13:48:50 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -6736,7 +6736,7 @@
     var out = {
       name: String(d.name || ''), nameAr: String(d.nameAr || ''),
       bank: String(d.bank || ''), terminalType: String(d.terminalType || ''),
-      phones: String(d.phones || ''), review: {}, cleared: {}
+      phones: String(d.phones || ''), ref: String(d.ref || d.faultNo || ''), review: {}, cleared: {}
     };
     if (out.name && (!photoTextOk(out.name, 'en') || Number(conf.merchantName || 0) < MINC)) {
       out.cleared.name = out.name; out.name = ''; out.review.name = 1;
@@ -6759,12 +6759,18 @@
       if (!/^(?:[569]\d{7}|[124]\d{7})$/.test(pd)) { out.cleared.phones = out.phones; out.phones = ''; }
       out.review.phones = 1;
     }
-    if (String(d.ref || d.faultNo || '').trim()) out.review.ref = 1;
+    if (String(d.ref || d.faultNo || '').trim()) {
+      var rf = String(d.ref || d.faultNo).trim();
+      if (/^\d+$/.test(rf) && rf.length < 6) { out.cleared.ref = rf; out.ref = ''; out.shortRef = true; out.review.ref = 1; }
+      else out.review.ref = 1;
+    }
     return out;
   }
   function photoDraftChecked(dr, r) {
     var q = photoFieldCheck(dr, r);
     dr.name = q.name; dr.nameAr = q.nameAr; dr.bank = q.bank; dr.phones = q.phones; dr.terminalType = q.terminalType;
+    if (q.shortRef) { dr.ref = ''; dr.faultNo = ''; }
+    dr.nameTrusted = !q.review.name;
     dr.review = q.review;
     var extra = [];
     if (q.review.name) extra.push('اسم الشركة مش مقروء نضيف — سيبته فاضي');
@@ -6772,7 +6778,8 @@
     if (q.review.bank) extra.push('البنك مش مقروء نضيف — سيبته فاضي');
     if (q.review.terminalType) extra.push('نوع الجهاز مش مقروء نضيف — سيبته فاضي');
     if (q.review.phones) extra.push('التليفون راجعه');
-    if (q.review.ref) extra.push('رقم الفولت راجعه');
+    if (q.shortRef) extra.push('رقم الفولت ناقص (أقل من ٦ أرقام) — اقراه من الصورة');
+    else if (q.review.ref) extra.push('رقم الفولت راجعه');
     dr.faultNoNote = [dr.faultNoNote, extra.join(' · ')].filter(Boolean).join(' · ');
     return dr;
   }
@@ -6916,7 +6923,7 @@
         r.bankGuessed ? 'البنك متخمّن من الصورة — راجعه' : '',
         r.completedByUnclear ? '«خلصه» محتاج تأكيد (m ولا rn)' : ''].filter(Boolean).join(' · '), place:f.merchantLocation || f.merchantLocationAr || '', notes:notes.join(' · '), date:dt.date || prev.date || selDay(), at:dt.at || '' };
     dr = photoDraftChecked(dr, r);
-    if (!dr.nameAr && dr.name) {
+    if (!dr.nameAr && dr.name && dr.nameTrusted) {
       var sugP = arSuggest({ name: dr.name, merchantNo: dr.merchantNo, terminals: dr.terminals, ref: dr.ref });
       if (sugP.ar) { dr.nameAr = sugP.ar; dr.nameArSuggested = true; }
     }
@@ -7156,20 +7163,20 @@
         '<input class="in" id="qk-namear" value="' + esc(d.nameAr || '') + '" placeholder="الاسم العربي" autocomplete="off"></label>' +
       '<div class="qk-row">' +
         '<label class="qk-f"><span>' + (d.photo ? 'أرقام الأجهزة' : 'رقم الجهاز') + '</span>' +
-          '<input class="in' + (S.quickErrField === 'terminal' ? ' bad' : '') + '" aria-describedby="qk-term-err" id="qk-term" dir="ltr" inputmode="' + (d.photo ? 'text' : 'numeric') + '" value="' + esc(d.terminals || '') + '" placeholder="26253801" autocomplete="off"></label>' +
+          '<input class="in' + (S.quickErrField === 'terminal' ? ' bad' : '') + '" aria-describedby="qk-term-err" id="qk-term" dir="ltr" inputmode="' + (d.photo ? 'text' : 'numeric') + '" value="' + esc(d.terminals || '') + '" placeholder="مثال: 26253801" autocomplete="off"></label>' +
         '<label class="qk-f"><span>البنك' + rvBadge(d, 'bank') + '</span>' +
-          '<input class="in" id="qk-bank" value="' + esc(d.bank || '') + '" placeholder="CBK" autocomplete="off"></label>' +
+          '<input class="in" id="qk-bank" value="' + esc(d.bank || '') + '" placeholder="مثال: CBK" autocomplete="off"></label>' +
       '</div>' +
       '<label class="qk-f"><span>رقم التاجر' + rvBadge(d, 'merchantNo') + '</span>' +
-        '<input class="in' + (S.quickErrField === 'merchant' ? ' bad' : '') + '" id="qk-merchant" dir="ltr" inputmode="numeric" value="' + esc(d.merchantNo || '') + '" placeholder="137678001" autocomplete="off"></label>' +
+        '<input class="in' + (S.quickErrField === 'merchant' ? ' bad' : '') + '" id="qk-merchant" dir="ltr" inputmode="numeric" value="' + esc(d.merchantNo || '') + '" placeholder="مثال: 137678001" autocomplete="off"></label>' +
       '<div class="qk-err" id="qk-merchant-err">' + esc(S.quickErrField === 'merchant' ? (S.quickErr || '') : '') + '</div>' +
       '<div class="qk-err" id="qk-term-err">' + esc(S.quickErrField === 'terminal' ? (S.quickErr || '') : '') + '</div>' +
       '<div class="qk-from" id="qk-from"' + (d.fromHistory ? '' : ' hidden') + '>' + esc(d.fromHistory || '') + '</div>' +
       '<div class="qk-row">' +
         '<label class="qk-f"><span>رقم الفولت / المرجع' + rvBadge(d, 'ref') + '</span>' +
-          '<input class="in" id="qk-ref" dir="ltr" value="' + esc(d.ref || '') + '" placeholder="26009528K" autocomplete="off"></label>' +
+          '<input class="in" id="qk-ref" dir="ltr" value="' + esc(d.ref || '') + '" placeholder="مثال: 26009528K" autocomplete="off"></label>' +
         '<label class="qk-f"><span>التليفون' + rvBadge(d, 'phones') + '</span>' +
-          '<input class="in" id="qk-phone" dir="ltr" inputmode="tel" value="' + esc(d.phones || '') + '" placeholder="6xxxxxxx" autocomplete="off"></label>' +
+          '<input class="in" id="qk-phone" dir="ltr" inputmode="tel" value="' + esc(d.phones || '') + '" placeholder="مثال: 6xxxxxxx" autocomplete="off"></label>' +
       '</div>' +
       '<label class="qk-f"><span>التاريخ</span>' +
         '<input class="win" type="date" id="qk-date" value="' + esc(iso) + '">' +
