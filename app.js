@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-28 20:55:52 · نسخة محلية';
+  var BUILD = 'build 2026-12-28 21:17:27 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -5031,8 +5031,16 @@
   function deferDoneHtml() {
     var done = deferredDoneList();
     if (!done.length) return '';
+    var on = !!S.deferDoneOpen;
     var h = '<div class="defer-day defer-done-h"><span class="defer-day-t">منجز</span>' +
       '<span class="defer-day-n">' + cardsLabel(done.length) + '</span></div>';
+    // كل المترحّل اللي خلص في مدخل واحد قابل للضغط بدل ما كل كارت يعرض مدة الترحيل
+    h += '<button class="defer-done-btn' + (on ? ' on' : '') + '" data-act="defer-done-toggle" type="button">' +
+      '<span class="ddb-t">مرحّل</span>' +
+      '<span class="ddb-n">' + arDigits(done.length) + '</span>' +
+      '<span class="ddb-a">' + (on ? '\u25B4' : '\u25BE') + '</span>' +
+    '</button>';
+    if (!on) return h;
     h += '<div class="defer-list">';
     done.forEach(function (it) { h += deferRowHtml(it, true); });
     return h + '</div>';
@@ -10859,6 +10867,11 @@
           navigator.clipboard.writeText(link).then(function () { done(true); }).catch(function () { done(false); });
         } catch (e) { done(false); }
       } else done(false);
+      return;
+    }
+    if (act === 'defer-done-toggle') {
+      S.deferDoneOpen = !S.deferDoneOpen;
+      render();
       return;
     }
     if (act === 'rv-ok') {
