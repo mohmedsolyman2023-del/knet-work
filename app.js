@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-28 20:05:38 · نسخة محلية';
+  var BUILD = 'build 2026-12-28 20:08:11 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -9379,6 +9379,11 @@
         '<button class="card-act ca-done' + (st === 'done' ? ' on' : '') + '" data-act="draft-state" data-id="' + esc(it.id) + '" data-state="done" type="button">تم الإنجاز</button>' +
         '<button class="card-act ca-edit" data-act="edit" data-id="' + esc(it.id) + '" type="button">تعديل</button>' +
       '</div>' +
+      '<div class="card-acts2">' +
+        '<button class="card-act2 ca-tr' + ((drN.transfer !== undefined ? !!drN.transfer : !!v.transfer) ? ' on' : '') + '" data-act="card-tr" data-id="' + esc(it.id) + '" type="button">تم التحويل</button>' +
+        '<button class="card-act2 ca-nba' + ((drN.needsBank !== undefined ? !!drN.needsBank : isNba(it)) ? ' on' : '') + '" data-act="card-nba" data-id="' + esc(it.id) + '" type="button">NBA</button>' +
+        '<button class="card-act2 ca-cn' + (st === 'cancel' ? ' on' : '') + '" data-act="card-cancel" data-id="' + esc(it.id) + '" type="button">كنسل</button>' +
+      '</div>' +
       '<div class="card-note"><textarea class="in" rows="1" data-draft-notes="' + esc(it.id) + '" data-autosave="' + esc(it.id) + '" placeholder="اكتب ملاحظة… بتتحفظ لوحدها">' + esc(noteVal) + '</textarea>' +
         '<span class="card-note-hint">بتتحفظ لوحدها</span></div>' +
     '</div>';
@@ -10475,6 +10480,29 @@
       updateItem(tu, { transfer: false, transferTo: '' }).then(function () {
         toast('التحويل اتلغى — الكارت رجع ' + tuKind);
       }).catch(function () {});
+      return;
+    }
+    if (act === 'card-tr' || act === 'card-nba' || act === 'card-cancel') {
+      var cid2 = t.getAttribute('data-id');
+      var it2 = S.items.filter(function (x) { return x.id === cid2; })[0];
+      if (!it2) return;
+      var d2 = S.draft[cid2] || (S.draft[cid2] = {});
+      if (act === 'card-tr') {
+        var trCur = (d2.transfer !== undefined) ? !!d2.transfer : !!it2.transfer;
+        d2.transfer = !trCur;
+        if (!d2.transfer) d2.transferTo = '';
+        S.notice = d2.transfer ? 'اتعلّم «تم التحويل» — بيتحسب في عداد تحويل' : 'اتشال التحويل';
+      } else if (act === 'card-nba') {
+        var nbCur = (d2.needsBank !== undefined) ? !!d2.needsBank : isNba(it2);
+        d2.needsBank = !nbCur;
+        S.notice = d2.needsBank ? 'اتعلّم NBA — بيتحسب في عداد NBA' : 'اتشال NBA';
+      } else {
+        var cnCur = (d2.state !== undefined) ? d2.state : (it2.state || '');
+        d2.state = (cnCur === 'cancel') ? '' : 'cancel';
+        S.notice = d2.state === 'cancel' ? 'اتعلّم «كنسل» — خرج من المتبقي' : 'اتشال الكنسل';
+      }
+      saveDraft(cid2);
+      render();
       return;
     }
     if (act === 'draft-state') {
