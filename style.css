@@ -2805,3 +2805,14 @@ body.dark .cch-rv { background: #3a2f12 !important; color: #f3d79a !important; b
   vertical-align: middle;
 }
 body.dark .ar-sug { background: #22322a; color: #bfe0cb; border-color: #4d6a58; }
+
+/* صف أزرار الحالة على الكارت: تم التحويل · NBA · كنسل */
+.card-acts2 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.card-act2 {
+  padding: 7px 0; border-radius: 10px; border: 1px solid #ded3bb; background: #fbf7ec;
+  color: #3d4a41; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.card-act2.on { background: #0d3b2e; color: #f3e8cf; border-color: #0d3b2e; }
+.card-act2.ca-nba.on { background: #2f5f8f; border-color: #2f5f8f; }
+.card-act2.ca-cn.on { background: #8f2f2f; border-color: #8f2f2f; }
+body.dark .card-act2 { background: #22332a; color: #cfe3d5; border-color: #3c4f45; }
