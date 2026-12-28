@@ -1079,6 +1079,30 @@
           }
         }
       } catch (eT) {}
+      // (ح) شبكة أمان أخيرة للصور الضعيفة: أنماط الأرقام الكويتية من النص الخام
+      try {
+        var rawAll = String(parsed.raw || '') + '\n' + String((r.data && r.data.text) || '');
+        var numsAll = (rawAll.match(/\b\d{6,12}\b/g) || []);
+        var uniqNums = numsAll.filter(function (x, i) { return numsAll.indexOf(x) === i; });
+        if (!parsed.fields.faultNo) {
+          var mRef6 = uniqNums.filter(function (n) { return /^0\d{5}$/.test(n); });
+          if (mRef6.length === 1) { parsed.fields.faultNo = mRef6[0]; parsed.faultNoRef = 'low'; parsed.uncertain = true; }
+        }
+        if (!parsed.fields.merchantId) {
+          var mMid = uniqNums.filter(function (n) { return /^[1-9]\d{8}$/.test(n); });
+          if (mMid.length === 1) { parsed.fields.merchantId = mMid[0]; parsed.merchantIdUnclear = true; parsed.uncertain = true; }
+        }
+        if (!parsed.fields.contactNumber) {
+          var mTel = uniqNums.filter(function (n) { return /^[569]\d{7}$/.test(n); });
+          if (mTel.length === 1) { parsed.fields.contactNumber = mTel[0]; parsed.uncertain = true; }
+        }
+        if (!parsed.terminals.length) {
+          var takenR = [parsed.fields.merchantId, parsed.fields.contactNumber, parsed.fields.faultNo]
+            .map(function (x) { return digits(String(x || '')).replace(/\s+/g, ''); }).filter(Boolean);
+          var mTerm = uniqNums.filter(function (n) { return /^[23]\d{7}$/.test(n) && takenR.indexOf(n) < 0; });
+          if (mTerm.length && mTerm.length <= 4) { parsed.terminals = mTerm.slice(0, 4); parsed.uncertain = true; }
+        }
+      } catch (eRawF) {}
       // K في آخر رقم الفولت = نفس الرقم من غيرها (26009528K ≡ 26009528)
       if (parsed.fields.faultNo) parsed.fields.faultNo = String(parsed.fields.faultNo).replace(/\s+/g, '').toUpperCase();
       warmState='ready';
