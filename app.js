@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-28 12:11:59 · نسخة محلية';
+  var BUILD = 'build 2026-12-28 20:05:38 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -3039,9 +3039,14 @@
     var tabs = [{ key: 'all', label: 'الكل' }]
       .concat(KINDS.map(function (k) { return { key: k.key, label: k.short || k.label }; }))
       .concat([{ key: 'transfer', label: 'تحويل' }, { key: 'bank', label: 'NBA' }, { key: 'defer', label: 'مرحّل' }]);
+    // «الكل» = مجموع المتبقي في كل الفئات الظاهرة (كارت ممكن يتحسب في نوعه وفي NBA مع بعض)
+    var counts = {};
+    tabs.forEach(function (t) { counts[t.key] = openCountFor(t.key); });
+    var allSum = tabs.filter(function (t) { return t.key !== 'all'; })
+      .reduce(function (a, t) { return a + (Number(counts[t.key]) || 0); }, 0);
     return '<nav class="tabbar">' +
       tabs.map(function (t) {
-        var n = openCountFor(t.key);
+        var n = (t.key === 'all') ? allSum : counts[t.key];
         var badge = '<span class="tab-n' + (n ? '' : ' zero') + '">' + n + '</span>';
         var alert = (t.key === 'defer' && waitingReplyList().length) ? ' tab-alert' : '';
         // «تحويل» مش نوع مستقل: بيفتح شيت بالكروت اللي اتحوّلت بدل تاب فاضي
