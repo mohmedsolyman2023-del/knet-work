@@ -2816,3 +2816,11 @@ body.dark .ar-sug { background: #22322a; color: #bfe0cb; border-color: #4d6a58; 
 .card-act2.ca-nba.on { background: #2f5f8f; border-color: #2f5f8f; }
 .card-act2.ca-cn.on { background: #8f2f2f; border-color: #8f2f2f; }
 body.dark .card-act2 { background: #22332a; color: #cfe3d5; border-color: #3c4f45; }
+
+/* شيت نص واتساب القابل للتعديل */
+.wa-sheet { margin-top: 8px; border: 1px solid #cfe0d4; background: #f4faf5; border-radius: 12px; padding: 10px; }
+.wa-h { font-size: 12px; font-weight: 700; color: #2b5741; margin-bottom: 6px; }
+.wa-ta { width: 100%; font-size: 13px; line-height: 1.7; border-radius: 10px; padding: 8px 10px; border: 1px solid #cfe0d4; background: #fff; }
+.wa-acts { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 8px; }
+body.dark .wa-sheet { background: #22332a; border-color: #3c4f45; }
+body.dark .wa-ta { background: #1a2a22; color: #dfeee5; border-color: #3c4f45; }
