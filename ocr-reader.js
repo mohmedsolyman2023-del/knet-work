@@ -418,6 +418,95 @@
     return lib;
   }
   // نسخة عالية التباين من نفس الصورة للصور الضعيفة/المغمقة
+  // ---------- تحسين الصور الضعيفة (ضل/لمعة/خط صغير) ----------
+  // CLAHE مبسّط: تقسيم الصورة لمربعات، معادلة هستوجرام لكل مربع بحد للقص،
+  // وبعدها دمج ثنائي الخطية بين المربعات — بيطلع تفاصيل الخط الغامق في الضل.
+  function claheCanvas(src, tiles, clip) {
+    tiles = tiles || 8; clip = clip || 2.6;
+    var c = document.createElement('canvas');
+    c.width = src.width; c.height = src.height;
+    var g = c.getContext('2d');
+    g.drawImage(src, 0, 0);
+    var id = g.getImageData(0, 0, c.width, c.height), px = id.data;
+    var W = c.width, H = c.height;
+    var gray = new Uint8ClampedArray(W * H);
+    for (var i = 0, j = 0; i < px.length; i += 4, j++) {
+      gray[j] = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) | 0;
+    }
+    var tw = Math.max(1, Math.ceil(W / tiles)), th = Math.max(1, Math.ceil(H / tiles));
+    var nx = Math.ceil(W / tw), ny = Math.ceil(H / th);
+    var luts = new Array(nx * ny);
+    for (var ty = 0; ty < ny; ty++) {
+      for (var tx = 0; tx < nx; tx++) {
+        var hist = new Uint32Array(256), count = 0;
+        var x0 = tx * tw, y0 = ty * th, x1 = Math.min(W, x0 + tw), y1 = Math.min(H, y0 + th);
+        for (var yy = y0; yy < y1; yy++) {
+          var row = yy * W;
+          for (var xx = x0; xx < x1; xx++) { hist[gray[row + xx]]++; count++; }
+        }
+        var limit = Math.max(1, Math.floor(count / 256 * clip));
+        var excess = 0;
+        for (var b = 0; b < 256; b++) { if (hist[b] > limit) { excess += hist[b] - limit; hist[b] = limit; } }
+        var share = Math.floor(excess / 256), rem = excess - share * 256;
+        for (var b2 = 0; b2 < 256; b2++) hist[b2] += share;
+        for (var b3 = 0; b3 < rem; b3++) hist[b3 % 256]++;
+        var lut = new Uint8ClampedArray(256), acc = 0;
+        for (var b4 = 0; b4 < 256; b4++) { acc += hist[b4]; lut[b4] = Math.round(acc * 255 / Math.max(1, count)); }
+        luts[ty * nx + tx] = lut;
+      }
+    }
+    for (var y2 = 0; y2 < H; y2++) {
+      var fy = y2 / th - 0.5, ty0 = Math.max(0, Math.floor(fy)), ty1 = Math.min(ny - 1, ty0 + 1), wy = Math.max(0, Math.min(1, fy - ty0));
+      for (var x2 = 0; x2 < W; x2++) {
+        var fx = x2 / tw - 0.5, tx0 = Math.max(0, Math.floor(fx)), tx1 = Math.min(nx - 1, tx0 + 1), wx = Math.max(0, Math.min(1, fx - tx0));
+        var v = gray[y2 * W + x2];
+        var a = luts[ty0 * nx + tx0][v], bb = luts[ty0 * nx + tx1][v], cc2 = luts[ty1 * nx + tx0][v], dd = luts[ty1 * nx + tx1][v];
+        var top = a + (bb - a) * wx, bot = cc2 + (dd - cc2) * wx;
+        var out = (top + (bot - top) * wy) | 0;
+        var o = (y2 * W + x2) * 4;
+        px[o] = px[o + 1] = px[o + 2] = out; px[o + 3] = 255;
+      }
+    }
+    g.putImageData(id, 0, 0);
+    return c;
+  }
+  // عتبة محلية (متوسط الجوار) — بتفصل الخط عن خلفية فيها ضل أو لمعة
+  function localThresholdCanvas(src, blockFrac, k) {
+    blockFrac = blockFrac || 24; k = k == null ? 0.12 : k;
+    var c = document.createElement('canvas');
+    c.width = src.width; c.height = src.height;
+    var g = c.getContext('2d');
+    g.drawImage(src, 0, 0);
+    var id = g.getImageData(0, 0, c.width, c.height), px = id.data;
+    var W = c.width, H = c.height;
+    var gray = new Float32Array(W * H);
+    for (var i = 0, j = 0; i < px.length; i += 4, j++) gray[j] = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+    var bs = Math.max(8, Math.round(Math.min(W, H) / blockFrac));
+    var ii = new Float64Array((W + 1) * (H + 1));
+    for (var y = 0; y < H; y++) {
+      var rs = 0;
+      for (var x = 0; x < W; x++) {
+        rs += gray[y * W + x];
+        ii[(y + 1) * (W + 1) + (x + 1)] = ii[y * (W + 1) + (x + 1)] + rs;
+      }
+    }
+    for (var y2 = 0; y2 < H; y2++) {
+      var y0 = Math.max(0, y2 - bs), y1 = Math.min(H - 1, y2 + bs);
+      for (var x2 = 0; x2 < W; x2++) {
+        var x0 = Math.max(0, x2 - bs), x1 = Math.min(W - 1, x2 + bs);
+        var area = (x1 - x0 + 1) * (y1 - y0 + 1);
+        var sum = ii[(y1 + 1) * (W + 1) + (x1 + 1)] - ii[y0 * (W + 1) + (x1 + 1)] - ii[(y1 + 1) * (W + 1) + x0] + ii[y0 * (W + 1) + x0];
+        var mean = sum / area;
+        var v2 = gray[y2 * W + x2];
+        var o = (y2 * W + x2) * 4;
+        var bin = v2 < mean * (1 - k) ? 0 : 255;
+        px[o] = px[o + 1] = px[o + 2] = bin; px[o + 3] = 255;
+      }
+    }
+    g.putImageData(id, 0, 0);
+    return c;
+  }
+
   function boostCanvas(src) {
     var c = document.createElement('canvas');
     c.width = src.width; c.height = src.height;
@@ -583,6 +672,35 @@
           c2.width=c2.height=1;
           await w.setParameters({tessedit_pageseg_mode:t.PSM.SPARSE_TEXT});
         } catch(e2) {}
+      }
+      if (needsMore(parsed)) {
+        // تحسين تكيفي: CLAHE + عتبة محلية — للصور اللي فيها ضل أو لمعة أو خط صغير
+        try {
+          var variantsV = [];
+          try { variantsV.push(claheCanvas(c)); } catch (eC1) {}
+          try { variantsV.push(localThresholdCanvas(c)); } catch (eC2) {}
+          for (var vv = 0; vv < variantsV.length; vv++) {
+            if (!needsMore(parsed)) break;
+            var cvv = variantsV[vv];
+            try {
+              await w.setParameters({ tessedit_pageseg_mode: t.PSM.SPARSE_TEXT });
+              var rvv = await w.recognize(cvv, {}, { blocks: true });
+              var pvv = parse(rvv.data.blocks, cvv.width);
+              pvv.raw = String((rvv.data && rvv.data.text) || '');
+              if (pvv.printed && pvv.printed.length) {
+                try {
+                  var nvv = await printedNames(w, t, cvv, pvv.printed);
+                  if (nvv.length) { pvv = parse(rvv.data.blocks, cvv.width, nvv); pvv.uncertain = true; }
+                } catch (eNV) {}
+              }
+              mergeParsed(parsed, pvv);
+              // قيم قرأها التحسين بس تتحسب «محتاجة مراجعة»
+              if (pvv.fields && Object.keys(pvv.fields).length) parsed.uncertain = true;
+              parsed.enhanced = true;
+            } catch (eV) {}
+            cvv.width = cvv.height = 1;
+          }
+        } catch (eEnh) {}
       }
       if (!parsed.fields.merchantName && !parsed.terminals.length) {
         // صورة مغمقة أو ضعيفة: محاولة تانية بتباين أعلى للحقول بس.
@@ -897,10 +1015,19 @@
               }
               gQ.putImageData(imgQ, 0, 0);
               var rQ = await w.recognize(cQ, {});
-              cQ.width = cQ.height = 1;
               var tQ = digits(String((rQ.data && rQ.data.text) || '')).replace(/\s+/g, '');
               var mQ = tQ.match(/^0\d{5}$/);
               if (mQ) votes[mQ[0]] = (votes[mQ[0]] || 0) + 1;
+              // نفس القصّة بعتبة محلية (بتشيل الضل واللمعة)
+              try {
+                var cL = localThresholdCanvas(cQ, 12, 0.08);
+                var rQ2 = await w.recognize(cL, {});
+                var tQ2 = digits(String((rQ2.data && rQ2.data.text) || '')).replace(/\s+/g, '');
+                var mQ2 = tQ2.match(/^0\d{5}$/);
+                if (mQ2) votes[mQ2[0]] = (votes[mQ2[0]] || 0) + 1;
+                cL.width = cL.height = 1;
+              } catch (eL2) {}
+              cQ.width = cQ.height = 1;
             }
           }
           var winRef = '', winN = 0;
