@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-28 20:08:11 · نسخة محلية';
+  var BUILD = 'build 2026-12-28 20:10:12 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -944,6 +944,40 @@
   // واتساب على نفس الرقم: الأرقام الكويتية 8 أرقام → 965 قبلها
   var WA_LOC_LINE = 'يرجى إرسال اللوكيشن ومواعيد العمل\nPlease send the location and working hours';
   var WA_DRAFT_TEMPLATE = "https://wa.me/12025550123?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85+%D8%B9%D9%84%D9%8A%D9%83%D9%85%0A%D9%85%D8%B9%D8%A7%D9%83+%D9%85%D8%AD%D9%85%D8%AF+%D8%AD%D8%B3%D9%8A%D9%86+%D9%85%D9%86+%D8%B4%D8%B1%D9%83%D8%A9%0A%D8%A7%D9%84%D9%83%D9%8A+%D9%86%D8%AA%D8%8C+%D8%A3%D8%AA%D8%B5%D9%84%D8%AA+%D8%B9%D9%84%D9%8A%D9%83%0A%D8%A8%D8%AE%D8%B5%D9%88%D8%B5+%D8%AC%D9%87%D8%A7%D8%B2+%D8%A7%D9%84%D9%83%D9%8A+%D9%86%D8%AA%0A%D9%8A%D8%B1%D8%AC%D9%89+%D8%A7%D9%84%D8%AA%D9%88%D8%A7%D8%B5%D9%84+%D9%85%D8%B9%D9%8A%0AIam+from+KNET+Co.%2C+Calling+you+regarding+your+KNET+terminal+Please+contact+me";
+  // نص رسالة واتساب القابل للتعديل قبل الإرسال
+  function waTextFor(it, phone) {
+    var href = waHref(phone, it);
+    if (!href) return '';
+    try { return new URL(href).searchParams.get('text') || ''; } catch (e) { return ''; }
+  }
+  function legacyCopyText(txt) {
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-1000px'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    var ok = false;
+    try { ta.select(); ta.setSelectionRange(0, txt.length); ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function copyTextSafe(txt) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(txt).then(function () { return true; }).catch(function () { return legacyCopyText(txt); });
+    }
+    return Promise.resolve(legacyCopyText(txt));
+  }
+  function waComposeHtml(it, phone) {
+    var txt = (S.waCompose.text !== undefined) ? S.waCompose.text : waTextFor(it, phone);
+    return '<div class="wa-sheet">' +
+      '<div class="wa-h">نص رسالة واتساب — عدّل اللي تحبه قبل الإرسال</div>' +
+      '<textarea class="in wa-ta" id="wa-text" rows="7" dir="auto" spellcheck="false">' + esc(txt) + '</textarea>' +
+      '<div class="wa-acts">' +
+        '<button class="rep-btn" data-act="wa-copy" data-id="' + esc(it.id) + '" type="button">نسخ النص</button>' +
+        '<button class="rep-btn primary" data-act="wa-open" data-id="' + esc(it.id) + '" data-phone="' + esc(phone) + '" type="button">فتح واتساب</button>' +
+        '<button class="rep-btn" data-act="wa-close" type="button">إغلاق</button>' +
+      '</div>' +
+    '</div>';
+  }
   function waHref(p, it) {
     var raw = normTerm(p);
     if (!/^\+?[\d().-]+$/.test(raw)) return '';
@@ -9374,7 +9408,7 @@
     var noteVal = (drN.notes !== undefined) ? drN.notes : (v.notes || '');
     var head = '<div class="card-head">' + cardCoHtml(it) + cardChipsHtml(it) +
       '<div class="card-acts">' +
-        (waL ? '<a class="card-act ca-wa" href="' + esc(waL) + '" data-ct="wa" data-cid="' + esc(it.id) + '" target="_blank" rel="noopener noreferrer">واتساب</a>' : '') +
+        (waL ? '<button class="card-act ca-wa" data-act="wa-compose" data-id="' + esc(it.id) + '" data-phone="' + esc(ph0) + '" type="button">واتساب</button>' : '') +
         (telL ? '<a class="card-act ca-tel" href="' + esc(telL) + '" data-ct="call" data-cid="' + esc(it.id) + '">اتصال</a>' : '') +
         '<button class="card-act ca-done' + (st === 'done' ? ' on' : '') + '" data-act="draft-state" data-id="' + esc(it.id) + '" data-state="done" type="button">تم الإنجاز</button>' +
         '<button class="card-act ca-edit" data-act="edit" data-id="' + esc(it.id) + '" type="button">تعديل</button>' +
@@ -9384,6 +9418,7 @@
         '<button class="card-act2 ca-nba' + ((drN.needsBank !== undefined ? !!drN.needsBank : isNba(it)) ? ' on' : '') + '" data-act="card-nba" data-id="' + esc(it.id) + '" type="button">NBA</button>' +
         '<button class="card-act2 ca-cn' + (st === 'cancel' ? ' on' : '') + '" data-act="card-cancel" data-id="' + esc(it.id) + '" type="button">كنسل</button>' +
       '</div>' +
+      ((S.waCompose && S.waCompose.id === it.id) ? waComposeHtml(it, ph0) : '') +
       '<div class="card-note"><textarea class="in" rows="1" data-draft-notes="' + esc(it.id) + '" data-autosave="' + esc(it.id) + '" placeholder="اكتب ملاحظة… بتتحفظ لوحدها">' + esc(noteVal) + '</textarea>' +
         '<span class="card-note-hint">بتتحفظ لوحدها</span></div>' +
     '</div>';
@@ -9927,6 +9962,7 @@
 
     if (!t || !t.id) return;
     if (t.id === 'qk-replacement' && S.quickDraft) { S.quickDraft.replacement = t.checked; return; }
+    if (t.id === 'wa-text' && S.waCompose) { S.waCompose.text = t.value; return; }
     var qFields = {'qk-name':'name','qk-namear':'nameAr','qk-bank':'bank','qk-phone':'phones','qk-ref':'ref','qk-date':'date','qk-term':'terminals'};
     var field = qFields[t.id];
     if (field && S.quickDraft) S.quickDraft[field] = t.value;
@@ -10482,6 +10518,39 @@
       }).catch(function () {});
       return;
     }
+    if (act === 'wa-compose') {
+      var wid2 = t.getAttribute('data-id');
+      var wit2 = S.items.filter(function (x) { return x.id === wid2; })[0];
+      if (!wit2) return;
+      S.waCompose = { id: wid2, phone: t.getAttribute('data-phone') || ((wit2.phones || [])[0] || '') };
+      logWhatsApp(wid2);
+      render();
+      return;
+    }
+    if (act === 'wa-copy') {
+      var cta = document.getElementById('wa-text');
+      var ctxt = cta ? cta.value : '';
+      copyTextSafe(ctxt).then(function (ok) {
+        S.notice = ok ? 'النص اتنسخ — الصقه في واتساب وعدّله براحتك' : 'النسخ مش متاح — علّم على النص وانسخه بإيدك';
+        render();
+      });
+      return;
+    }
+    if (act === 'wa-open') {
+      var ota = document.getElementById('wa-text');
+      var otxt = ota ? ota.value : '';
+      var oph = t.getAttribute('data-phone') || '';
+      var oit = S.items.filter(function (x) { return x.id === t.getAttribute('data-id'); })[0];
+      var base = oit ? waHref(oph, oit) : '';
+      if (!base) { S.notice = 'رقم الواتساب مش صالح.'; render(); return; }
+      var u2 = new URL(base);
+      u2.searchParams.set('text', otxt);
+      S.waCompose = null;
+      render();
+      try { window.open(u2.href, '_blank', 'noopener'); } catch (e2) { location.href = u2.href; }
+      return;
+    }
+    if (act === 'wa-close') { S.waCompose = null; render(); return; }
     if (act === 'card-tr' || act === 'card-nba' || act === 'card-cancel') {
       var cid2 = t.getAttribute('data-id');
       var it2 = S.items.filter(function (x) { return x.id === cid2; })[0];
