@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-28 12:08:29 · نسخة محلية';
+  var BUILD = 'build 2026-12-28 12:11:59 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -6759,6 +6759,7 @@
       if (!/^(?:[569]\d{7}|[124]\d{7})$/.test(pd)) { out.cleared.phones = out.phones; out.phones = ''; }
       out.review.phones = 1;
     }
+    if (d.merchantNo && Number(conf.merchantId || 0) < MINC) out.review.merchantNo = 1;
     if (String(d.ref || d.faultNo || '').trim()) {
       var rf = String(d.ref || d.faultNo).trim();
       if (/^\d+$/.test(rf) && rf.length < 6) { out.cleared.ref = rf; out.ref = ''; out.shortRef = true; out.review.ref = 1; }
