@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-28 20:13:43 · نسخة محلية';
+  var BUILD = 'build 2026-12-28 20:55:52 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -3054,6 +3054,9 @@
     var list = (S.items || []).filter(function (it) {
       if (!it) return false;
       if (String(it.date || '') !== dsel) return false;
+      // العدّاد = المتبقي بس: اللي خلص أو اتكنسل مش داخل
+      if ((it.state || '') === 'done' || (it.state || '') === 'cancel') return false;
+      if (doneAtOf(it)) return false;
       return tabMatchKey(it, tabKey);
     });
     return list.length;
