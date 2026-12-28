@@ -2824,3 +2824,15 @@ body.dark .card-act2 { background: #22332a; color: #cfe3d5; border-color: #3c4f4
 .wa-acts { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-top: 8px; }
 body.dark .wa-sheet { background: #22332a; border-color: #3c4f45; }
 body.dark .wa-ta { background: #1a2a22; color: #dfeee5; border-color: #3c4f45; }
+
+/* مدخل «مرحّل» الواحد تحت قسم منجز */
+.defer-done-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  margin: 8px 0 4px; padding: 11px 14px; border-radius: 12px;
+  border: 1px solid #e0d5bb; background: #fbf7ec; color: #3d4a41;
+  font-size: 14px; font-weight: 700; cursor: pointer; text-align: start;
+}
+.defer-done-btn .ddb-n { background: #0d3b2e; color: #f3e8cf; border-radius: 999px; padding: 1px 10px; font-size: 12px; }
+.defer-done-btn .ddb-a { margin-inline-start: auto; opacity: .7; }
+.defer-done-btn.on { background: #eef5ef; border-color: #b9d2c2; }
+body.dark .defer-done-btn { background: #22332a; color: #cfe3d5; border-color: #3c4f45; }
