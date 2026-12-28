@@ -677,8 +677,8 @@
         // تحسين تكيفي: CLAHE + عتبة محلية — للصور اللي فيها ضل أو لمعة أو خط صغير
         try {
           var variantsV = [];
+          // CLAHE بس على الصفحة الكاملة (العتبة المحلية على الصفحة بطيئة جداً على الموبايل)
           try { variantsV.push(claheCanvas(c)); } catch (eC1) {}
-          try { variantsV.push(localThresholdCanvas(c)); } catch (eC2) {}
           for (var vv = 0; vv < variantsV.length; vv++) {
             if (!needsMore(parsed)) break;
             var cvv = variantsV[vv];
