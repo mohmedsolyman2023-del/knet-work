@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-29 20:30:11 · نسخة محلية';
+  var BUILD = 'build 2026-12-29 20:32:37 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -3049,12 +3049,6 @@
 
   function openCountFor(tabKey) {
     if (tabKey === 'defer') return deferredListFor(selDay()).length;
-    if (tabKey === 'transfer') {
-      var dtr = selDay();
-      return (S.items || []).filter(function (it) {
-        return it && String(it.date || '') === dtr && it.transfer && (it.state || '') !== 'cancel';
-      }).length;
-    }
     // العدّاد = عدد الكروت اللي التاب بيعرضها فعلاً لنفس اليوم
     var dsel = selDay();
     var list = (S.items || []).filter(function (it) {
@@ -3096,7 +3090,7 @@
     // «الكل» = مجموع المتبقي في كل الفئات الظاهرة (كارت ممكن يتحسب في نوعه وفي NBA مع بعض)
     var counts = {};
     tabs.forEach(function (t) { counts[t.key] = openCountFor(t.key); });
-    var allSum = tabs.filter(function (t) { return t.key !== 'all' && t.key !== 'transfer'; })
+    var allSum = tabs.filter(function (t) { return t.key !== 'all'; })
       .reduce(function (a, t) { return a + (Number(counts[t.key]) || 0); }, 0);
     return '<nav class="tabbar">' +
       tabs.map(function (t) {
