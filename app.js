@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-28 21:17:27 · نسخة محلية';
+  var BUILD = 'build 2026-12-29 20:30:11 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -3049,6 +3049,12 @@
 
   function openCountFor(tabKey) {
     if (tabKey === 'defer') return deferredListFor(selDay()).length;
+    if (tabKey === 'transfer') {
+      var dtr = selDay();
+      return (S.items || []).filter(function (it) {
+        return it && String(it.date || '') === dtr && it.transfer && (it.state || '') !== 'cancel';
+      }).length;
+    }
     // العدّاد = عدد الكروت اللي التاب بيعرضها فعلاً لنفس اليوم
     var dsel = selDay();
     var list = (S.items || []).filter(function (it) {
@@ -3090,7 +3096,7 @@
     // «الكل» = مجموع المتبقي في كل الفئات الظاهرة (كارت ممكن يتحسب في نوعه وفي NBA مع بعض)
     var counts = {};
     tabs.forEach(function (t) { counts[t.key] = openCountFor(t.key); });
-    var allSum = tabs.filter(function (t) { return t.key !== 'all'; })
+    var allSum = tabs.filter(function (t) { return t.key !== 'all' && t.key !== 'transfer'; })
       .reduce(function (a, t) { return a + (Number(counts[t.key]) || 0); }, 0);
     return '<nav class="tabbar">' +
       tabs.map(function (t) {
@@ -8435,14 +8441,15 @@
 
   // الكروت اللي خلصت النهاردة (منجز أو NBA) — سطر لكل شركة، خط صغير
   function doneForSection(sec) {
-    if (!sec || sec.bank || sec.transfer) return [];
+    if (!sec || sec.bank) return [];
     var iso = selDay();
     var seen = {}, out = [];
     (S.items || []).forEach(function (it) {
       if (!it) return;
       if (!doneOnDay(it, iso)) return;   // نفس أساس الملخص والإنجازات: يوم الإخلاص
-      if (it.transfer) return;
-      if (kindOf(it) !== sec.kind) return;
+      // قسم تحويل بيعرض التحويلات اللي خلصت تحته، وباقي الأقسام مش بتعرض المحوّل
+      if (sec.transfer) { if (!it.transfer) return; }
+      else { if (it.transfer) return; if (kindOf(it) !== sec.kind) return; }
       if ((it.state || '') === 'cancel') return;
       var st = it.state || '';
       var finished = st === 'done' || isNba(it) || !!Number(it.convertedAt);
@@ -10587,8 +10594,9 @@
       if (act === 'card-tr') {
         var trCur = (d2.transfer !== undefined) ? !!d2.transfer : !!it2.transfer;
         d2.transfer = !trCur;
-        if (!d2.transfer) d2.transferTo = '';
-        S.notice = d2.transfer ? 'اتعلّم «تم التحويل» — بيتحسب في عداد تحويل' : 'اتشال التحويل';
+        if (!d2.transfer) { d2.transferTo = ''; d2.state = ''; }
+        else { d2.state = 'done'; }   // التحويل بيقفل الكارت: خلص ومنجز مش مفتوح
+        S.notice = d2.transfer ? 'اتحوّل واتقفل — خلص' : 'اتشال التحويل ورجع مفتوح';
       } else if (act === 'card-nba') {
         var nbCur = (d2.needsBank !== undefined) ? !!d2.needsBank : isNba(it2);
         d2.needsBank = !nbCur;
