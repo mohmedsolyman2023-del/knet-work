@@ -2836,3 +2836,6 @@ body.dark .wa-ta { background: #1a2a22; color: #dfeee5; border-color: #3c4f45; }
 .defer-done-btn .ddb-a { margin-inline-start: auto; opacity: .7; }
 .defer-done-btn.on { background: #eef5ef; border-color: #b9d2c2; }
 body.dark .defer-done-btn { background: #22332a; color: #cfe3d5; border-color: #3c4f45; }
+
+/* خانة نص واتساب: تبان كاملة */
+.wa-ta { resize: vertical; max-height: 60vh; overflow-y: auto; }
