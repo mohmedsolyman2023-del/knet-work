@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-29 20:32:37 · نسخة محلية';
+  var BUILD = 'build 2026-12-30 16:04:13 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -945,16 +945,18 @@
   var WA_LOC_LINE = 'يرجى إرسال اللوكيشن ومواعيد العمل\nPlease send the location and working hours';
   var WA_DRAFT_TEMPLATE = "https://wa.me/12025550123?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85+%D8%B9%D9%84%D9%8A%D9%83%D9%85%0A%D9%85%D8%B9%D8%A7%D9%83+%D9%85%D8%AD%D9%85%D8%AF+%D8%AD%D8%B3%D9%8A%D9%86+%D9%85%D9%86+%D8%B4%D8%B1%D9%83%D8%A9%0A%D8%A7%D9%84%D9%83%D9%8A+%D9%86%D8%AA%D8%8C+%D8%A3%D8%AA%D8%B5%D9%84%D8%AA+%D8%B9%D9%84%D9%8A%D9%83%0A%D8%A8%D8%AE%D8%B5%D9%88%D8%B5+%D8%AC%D9%87%D8%A7%D8%B2+%D8%A7%D9%84%D9%83%D9%8A+%D9%86%D8%AA%0A%D9%8A%D8%B1%D8%AC%D9%89+%D8%A7%D9%84%D8%AA%D9%88%D8%A7%D8%B5%D9%84+%D9%85%D8%B9%D9%8A%0AIam+from+KNET+Co.%2C+Calling+you+regarding+your+KNET+terminal+Please+contact+me";
   // نص رسالة واتساب القابل للتعديل قبل الإرسال
-  function waTextFor(it, phone) {
-    var href = waHref(phone, it);
-    if (href) {
-      try { var t2 = new URL(href).searchParams.get('text'); if (t2) return t2; } catch (e) {}
-    }
+  function waMsgText(it) {
     var base = '';
     try { base = new URL(WA_DRAFT_TEMPLATE).searchParams.get('text') || ''; } catch (e2) {}
+    var parts = [base];
     var nm = it ? dispName(it, '') : '';
-    return base + (nm ? '\n\n' + nm : '');
+    if (nm) parts.push(nm);
+    var job = waJobLine(it);
+    if (job) parts.push(job);
+    parts.push(WA_LOC_LINE);
+    return parts.join('\n\n');
   }
+  function waTextFor(it, phone) { return waMsgText(it); }
   function waDigits(phone) {
     var d = String(phone || '').replace(/\D/g, '');
     if (d.slice(0, 2) === '00') d = d.slice(2);
@@ -981,7 +983,7 @@
     var txt = (S.waCompose.text !== undefined) ? S.waCompose.text : waTextFor(it, phone);
     return '<div class="wa-sheet">' +
       '<div class="wa-h">نص رسالة واتساب — عدّل اللي تحبه قبل الإرسال</div>' +
-      '<textarea class="in wa-ta" id="wa-text" rows="7" dir="auto" spellcheck="false">' + esc(txt) + '</textarea>' +
+      '<textarea class="in wa-ta" id="wa-text" rows="12" dir="auto" spellcheck="false">' + esc(txt) + '</textarea>' +
       '<div class="wa-acts">' +
         '<button class="rep-btn" data-act="wa-copy" data-id="' + esc(it.id) + '" type="button">نسخ النص</button>' +
         '<button class="rep-btn primary" data-act="wa-open" data-id="' + esc(it.id) + '" data-phone="' + esc(phone) + '" type="button">فتح واتساب</button>' +
@@ -1000,15 +1002,7 @@
     // Bind the local card's validated destination to the canonical draft query.
     var link = new URL(WA_DRAFT_TEMPLATE);
     link.pathname = '/' + d;
-    // اسم الشركة في آخر نفس الرسالة على سطرين لوحده (عربي الأول وإنجليزي جنبه)
-    var nm = it ? dispName(it, '') : '';
-    if (nm) link.searchParams.set('text', String(link.searchParams.get('text') || '') + '\n\n' + nm);
-    // تحت اسم الشركة: نوع الشغل ورقمه ونوع الجهاز ورقمه
-    var jl = waJobLine(it);
-    if (jl) link.searchParams.set('text', String(link.searchParams.get('text') || '') + '\n' + jl);
-    // سطر ثابت في آخر كل رسالة (كل الأنواع)
-    link.searchParams.set('text', String(link.searchParams.get('text') || '') +
-      '\n' + WA_LOC_LINE);
+    link.searchParams.set('text', waMsgText(it));
     return link.href;
   }
 
@@ -10548,6 +10542,12 @@
       S.waCompose = { id: wid2, phone: t.getAttribute('data-phone') || ((wit2.phones || [])[0] || '') };
       logWhatsApp(wid2);
       render();
+      setTimeout(function () {
+        var ta = document.getElementById('wa-text');
+        if (ta) { ta.style.height = 'auto'; ta.style.height = Math.min(520, ta.scrollHeight + 6) + 'px'; }
+        var sh = document.querySelector('.wa-sheet');
+        if (sh) sh.scrollIntoView({ block: 'center' });
+      }, 60);
       return;
     }
     if (act === 'wa-copy') {
