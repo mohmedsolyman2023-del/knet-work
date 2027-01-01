@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2026-12-30 16:04:13 · نسخة محلية';
+  var BUILD = 'build 2027-01-01 17:31:16 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -8447,11 +8447,22 @@
     return out;
   }
 
+  // كروت «خلصوا» في القسم: نفس أساس أرقام ملخص اليوم بالحرف (يوم الكارت + نوعه + خلص)
+  // عشان رقم «خلصوا» ما يختلفش أبدًا عن «تم إنجاز» اللي في ملخص اليوم
+  function doneCardsForSection(sec) {
+    if (!sec || sec.bank) return [];
+    if (sec.transfer) return doneForSection(sec);
+    var iso = selDay();
+    return daySumLists(sec.kind, iso).done.filter(function (it) {
+      return it && !it.transfer && (it.state || '') !== 'cancel';
+    });
+  }
+
   function doneMiniHtml(sec) {
-    var list = doneForSection(sec);
+    var list = doneCardsForSection(sec);
     if (!list.length) return '';
     var key = 'done|' + (sec.kind || sec.key) + '|' + selDay();
-    var on = !!S.doneOpen[key];
+    var on = S.doneOpen[key] !== false;   // الكارت المنجز ظاهر افتراضيًا
     var h = '<div class="dmini">' +
       '<button class="dmini-h" data-act="done-mini" data-key="' + esc(key) + '" type="button">' +
         '<span class="dmini-t">منجز</span>' +
@@ -8459,13 +8470,8 @@
         '<span class="dmini-a' + (on ? ' on' : '') + '">▾</span>' +
       '</button>';
     if (on) {
-      h += '<div class="dmini-l">' + list.map(function (it) {
-        var ref = String(it.faultNo || it.ref || '').trim();
-        return '<button class="dmini-row" data-act="open" data-id="' + esc(it.id) + '" type="button">' +
-          '<span class="dmini-co" dir="auto">' + esc(dispName(it)) + '</span>' +
-          (ref ? '<span class="dmini-ref" dir="ltr">' + esc(ref) + '</span>' : '') +
-        '</button>';
-      }).join('') + '</div>';
+      // نفس كارت القسم بالبيانات والملاحظات — بعلامة «منجز» اللي فوقه
+      h += '<div class="dmini-l dmini-cards">' + renderGroupList(groupItems(list.slice().sort(sortItems)), false) + '</div>';
     }
     return h + '</div>';
   }
@@ -8475,7 +8481,7 @@
     HOME_SECTIONS.forEach(function (sec) {
       var items = openFor(sec);
       var groups = groupItems(items);
-      var doneN = doneForSection(sec).length;
+      var doneN = doneCardsForSection(sec).length;
       h += '<section class="kcard k-' + (sec.kind || sec.key) + '">' +
         '<div class="kcard-h">' +
           '<span class="rep-dot"></span>' +
@@ -8489,7 +8495,7 @@
           (S.selOn && items.length ? '<button class="mini-edit sel-all" data-act="sel-all" data-kind="' + esc(sec.kind || sec.key) + '" type="button">حدّد الكل</button>' : '') +
         '</div>';
       if (!items.length) {
-        h += '<div class="kcard-empty">مفيش عندك ' + esc(sec.label) + '</div>';
+        h += '<div class="kcard-empty">' + (doneN ? ('مفيش ' + esc(sec.label) + ' مفتوح') : ('مفيش عندك ' + esc(sec.label))) + '</div>';
       } else {
         h += renderGroupList(groups, true);
       }
@@ -9466,7 +9472,7 @@
       var s2 = HOME_SECTIONS.filter(function (x) { return (x.kind || x.key) === sec || x.key === sec; })[0];
       if (!s2) return [];
       if (k === 'done') {
-        return doneForSection(s2).slice().sort(function (a, b) { return (achAtOf(b) || 0) - (achAtOf(a) || 0); });
+        return doneCardsForSection(s2).slice().sort(function (a, b) { return (achAtOf(b) || 0) - (achAtOf(a) || 0); });
       }
       var op = [], seen = {};
       openFor(s2).forEach(function (it) { var rk = cardRefKey(it); if (seen[rk]) return; seen[rk] = 1; op.push(it); });
@@ -10411,7 +10417,7 @@
     }
     if (act === 'done-mini') {
       var dmk = t.getAttribute('data-key') || '';
-      S.doneOpen[dmk] = !S.doneOpen[dmk];
+      S.doneOpen[dmk] = (S.doneOpen[dmk] === false);
       render();
       return;
     }
