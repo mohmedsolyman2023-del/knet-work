@@ -2839,3 +2839,16 @@ body.dark .defer-done-btn { background: #22332a; color: #cfe3d5; border-color: #
 
 /* خانة نص واتساب: تبان كاملة */
 .wa-ta { resize: vertical; max-height: 60vh; overflow-y: auto; }
+
+/* «؟» جنب شريط العدادات — ٣ سطور بتشرح معنى الأرقام (مش بتغيّر أي رقم) */
+.tabbar .tab-help{flex:0 0 auto;align-self:center;width:26px;height:26px;border-radius:50%;
+  border:1px solid var(--hair);background:#fffdf6;color:var(--ink2);font-family:inherit;
+  font-size:13px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;
+  padding:0;margin-inline-end:2px;cursor:pointer}
+.tabbar .tab-help:active{background:#f1ece0}
+.cnth{max-width:340px}
+.cnth-h{font-size:15px;font-weight:800;color:var(--green);margin-bottom:10px;text-align:center}
+.cnth-l{display:flex;flex-direction:column;gap:8px}
+.cnth-i{display:flex;align-items:baseline;gap:8px;background:#f8f5ea;border:1px solid #eae3cf;border-radius:12px;padding:9px 11px}
+.cnth-i b{flex:0 0 auto;font-size:12.5px;color:var(--green)}
+.cnth-i span{font-size:12.5px;color:var(--ink2);line-height:1.5}
