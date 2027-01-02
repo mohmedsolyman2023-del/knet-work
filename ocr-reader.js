@@ -832,6 +832,36 @@
         parsed.faultNoShort = true;
         parsed.uncertain = true;
       }
+      // (و) البنك: كود بنك معروف قائم لوحده على سطر — من غير أي تخمين
+      if (!parsed.fields.sponsorBank && parsed.raw) {
+        var rawLinesB = String(parsed.raw).split('\n');
+        for (var rb1 = 0; rb1 < rawLinesB.length && !parsed.fields.sponsorBank; rb1++) {
+          var lnB = clean(rawLinesB[rb1]);
+          var toksB = lnB.split(/\s+/).filter(Boolean);
+          if (!toksB.length || toksB.length > 3) continue;
+          if (toksB.length > 1 && !/bank|بنك/i.test(lnB)) continue;
+          for (var tk = 0; tk < toksB.length; tk++) {
+            var tB = toksB[tk].toUpperCase().replace(/[^A-Z]/g, '');
+            if (tB.length < 3 || tB.length > 9) continue;
+            var nbB = normBank(tB);
+            if (nbB.code) { parsed.fields.sponsorBank = nbB.code; parsed.uncertain = true; break; }
+          }
+        }
+      }
+      // (ز) الاسم العربي: سطر عربي نضيف فيه كلمة شركة/مؤسسة — ولا حرف لاتيني ولا أرقام
+      if (!parsed.fields.merchantNameAr || /[A-Za-z]/.test(String(parsed.fields.merchantNameAr))) {
+        var rawLinesA = String(parsed.raw || '').split('\n');
+        for (var ra = 0; ra < rawLinesA.length; ra++) {
+          var lnA = trimPunct(clean(rawLinesA[ra]));
+          var arC = (lnA.match(/[\u0600-\u06FF]/g) || []).length;
+          var laC = (lnA.match(/[A-Za-z]/g) || []).length;
+          if (arC < 4 || laC > 0 || /\d/.test(lnA)) continue;
+          if (!/(شركة|شركه|مؤسسة|مؤسسه|مطعم|كافيه|بقالة|بقاله|مجمع|مكتب|محل|مخبز|صيدلية|صيدليه)/.test(lnA)) continue;
+          parsed.fields.merchantNameAr = lnA;
+          parsed.uncertain = true;
+          break;
+        }
+      }
       // (هـ) رقم الفولت (Ref No.): خانة صغيرة على الفورم — نقصّها ونكبّرها ونقراها لوحدها
       if (!parsed.fields.faultNo) {
         try {
