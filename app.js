@@ -9,7 +9,7 @@
   var BK_DAYS = 7;                      // remind for a backup after this many days
   var TZ = 'Asia/Kuwait';
   var DEMO = new URLSearchParams(location.search).has('demo');
-  var BUILD = 'build 2027-01-01 17:31:16 · نسخة محلية';
+  var BUILD = 'build 2027-01-02 07:40:16 · نسخة محلية';
 
   var KINDS = [
     { key: 'new',     label: 'تراكيب جديدة', short: 'تراكيب' },
@@ -2923,6 +2923,8 @@
       '</div>';
     }
 
+    out += cntHelpHtml();
+
     if (S.mergeAsk) {
       var ma = S.mergeAsk;
       out += '<div class="imp">' +
@@ -3087,6 +3089,7 @@
     var allSum = tabs.filter(function (t) { return t.key !== 'all'; })
       .reduce(function (a, t) { return a + (Number(counts[t.key]) || 0); }, 0);
     return '<nav class="tabbar">' +
+      '<button class="tab-help" data-act="cnt-help" type="button" aria-label="معنى العدادات">؟</button>' +
       tabs.map(function (t) {
         var n = (t.key === 'all') ? allSum : counts[t.key];
         var badge = '<span class="tab-n' + (n ? '' : ' zero') + '">' + n + '</span>';
@@ -6474,6 +6477,20 @@
     });
   }
 
+  // «؟» جنب شريط العدادات: ٣ سطور بس بتشرح معنى الأرقام — مش بتغيّر أي رقم
+  function cntHelpHtml() {
+    if (!S.cntHelp) return '';
+    return '<div class="la-mask"><section class="la cnth" role="dialog" aria-modal="true" aria-labelledby="cnth-t">' +
+      '<div class="cnth-h" id="cnth-t">العدادات</div>' +
+      '<div class="cnth-l">' +
+        '<div class="cnth-i"><b>المفتوح</b><span>لسه ما خلصش</span></div>' +
+        '<div class="cnth-i"><b>خلصوا</b><span>اللي خلص النهاردة</span></div>' +
+        '<div class="cnth-i"><b>الإجمالي</b><span>مجموع المفتوح في كل الفئات — مش الكل</span></div>' +
+      '</div>' +
+      '<div class="la-acts"><button class="rep-btn primary" data-act="cnt-help-close" type="button">تمام</button></div>' +
+    '</section></div>';
+  }
+
   function impPrevCounts() {
     var rows = (S.impPrev && S.impPrev.rows) || [];
     var a = 0, u = 0, sk = 0;
@@ -6761,7 +6778,7 @@
     ['QNB', /^(?:qnb|qatar national bank)\b/i],
     ['BURGAN', /^burgan\b/i],
     ['BOUBYAN', /^boubyan\b/i],
-    ['WARBA', /^warba\b/i],
+    ['WARBA', /^(?:warba|wrba)\b/i],
     ['WEYAT', /^wey(?:at|ay)\b/i]
   ];
   var RV_KEYS = ['name', 'nameAr', 'bank', 'terminalType', 'phones', 'ref', 'merchantNo'];
@@ -10415,6 +10432,8 @@
       if (scIt) saveContactVcf(scIt);
       return;
     }
+    if (act === 'cnt-help') { S.cntHelp = true; render(); return; }
+    if (act === 'cnt-help-close') { S.cntHelp = false; render(); return; }
     if (act === 'done-mini') {
       var dmk = t.getAttribute('data-key') || '';
       S.doneOpen[dmk] = (S.doneOpen[dmk] === false);
